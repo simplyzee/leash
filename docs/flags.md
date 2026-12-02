@@ -39,6 +39,8 @@ environment variables.
 | `--slack-listen-address` | `:8082` | Slack's button clicks. Needs `SLACK_SIGNING_SECRET` |
 | `--slack-approvers` | `""` | Comma-separated Slack user IDs. Empty: anyone in the channel |
 | `--audit-log` | `true` | Every decision as a JSON line on stdout |
+| `--peer-listen-address` | `:8083` | Other replicas send [rate limit](rate-limits.md) counts here. Empty: don't share; each replica allows an equal share of each limit |
+| `--peer-token-file` | `/var/run/secrets/leash/peer/token` | Projected service account token, audience `leash-gateway-peers`, presented to the other replicas |
 | `--metrics-bind-address` | `:9090` | `0` disables |
 | `--health-probe-bind-address` | `:8081` | |
 

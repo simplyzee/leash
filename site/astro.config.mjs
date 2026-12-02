@@ -60,6 +60,7 @@ export default defineConfig({
           { slug: 'docs/egress' },
           { slug: 'docs/kill-switch' },
           { slug: 'docs/models-and-budgets' },
+          { slug: 'docs/rate-limits' },
           { slug: 'docs/mcp-and-approvals' },
           { slug: 'docs/tool-rules' },
           { slug: 'docs/vault' },

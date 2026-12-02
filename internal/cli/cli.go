@@ -221,6 +221,11 @@ func (env *Env) notes(p *leashv1alpha1.AgentPolicy) string {
 	if u := p.Status.Usage; u != nil && u.Exhausted && u.Day == env.Now().UTC().Format("2006-01-02") {
 		out = append(out, "budget spent")
 	}
+	if rl := p.Status.RateLimited; rl != nil {
+		if ago := env.Now().Sub(rl.LastTime.Time); ago < 10*time.Minute {
+			out = append(out, fmt.Sprintf("rate limited %s ago (%s)", ago.Round(time.Second), rl.Limit))
+		}
+	}
 	if c := meta.FindStatusCondition(p.Status.Conditions, leashv1alpha1.ConditionDegraded); c != nil && c.Status == "True" {
 		out = append(out, "degraded: "+c.Message)
 	}

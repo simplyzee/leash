@@ -12,8 +12,8 @@ On `:9090/metrics`:
 | `leash_gateway_requests_total` | `namespace`, `policy`, `kind` (`model` or `mcp`), `outcome` |
 | `leash_gateway_tokens_total` | `namespace`, `policy`, `provider`, `model`, `direction` (`input` or `output`) |
 
-`outcome` is one of `allowed`, `denied`, `budget_exhausted`, `approved`,
-`approval_denied` or `approval_error`.
+`outcome` is one of `allowed`, `denied`, `budget_exhausted`, `rate_limited`,
+`approved`, `approval_denied` or `approval_error`.
 
 ```promql
 # Tokens per policy over the last day

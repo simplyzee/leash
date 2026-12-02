@@ -69,6 +69,12 @@ type AgentPolicySpec struct {
 	// from these agents.
 	// +optional
 	MCP *MCPPolicy `json:"mcp,omitempty"`
+
+	// RateLimits cap how fast the agents may call models and tools, per minute,
+	// shared by every pod the policy selects. Calls over a limit are refused, not
+	// queued: model calls get 429 with Retry-After.
+	// +optional
+	RateLimits *RateLimits `json:"rateLimits,omitempty"`
 }
 
 // ModelPolicy restricts model API calls.
@@ -143,6 +149,36 @@ type MCPServerRule struct {
 	// +listMapKey=name
 	// +kubebuilder:validation:MaxItems=32
 	ToolRules []ToolRule `json:"toolRules,omitempty"`
+}
+
+// RateLimits are per-minute limits over a sliding one-minute window. Unset
+// fields have no limit.
+type RateLimits struct {
+	// ModelRequestsPerMinute caps model API requests.
+	// +optional
+	// +kubebuilder:validation:Minimum=1
+	ModelRequestsPerMinute *int64 `json:"modelRequestsPerMinute,omitempty"`
+
+	// ModelTokensPerMinute caps input plus output tokens. A call's tokens are
+	// known only once it finishes, so new calls are refused after the limit is
+	// reached, and a call in flight can take the total past it.
+	// +optional
+	// +kubebuilder:validation:Minimum=1
+	ModelTokensPerMinute *int64 `json:"modelTokensPerMinute,omitempty"`
+
+	// ToolCallsPerMinute caps MCP tools/call requests.
+	// +optional
+	// +kubebuilder:validation:Minimum=1
+	ToolCallsPerMinute *int64 `json:"toolCallsPerMinute,omitempty"`
+}
+
+// RateLimitedStatus records when a rate limit last refused a call.
+type RateLimitedStatus struct {
+	// Limit is the field of spec.rateLimits that was reached.
+	Limit string `json:"limit"`
+	// LastTime is when it last refused a call, written at most about once a
+	// minute.
+	LastTime metav1.Time `json:"lastTime"`
 }
 
 // ToolRuleAction is what happens to a call that matches a ToolRule.
@@ -355,6 +391,11 @@ type AgentPolicyStatus struct {
 	// Usage is today's model token usage, written by the Leash gateway.
 	// +optional
 	Usage *TokenUsage `json:"usage,omitempty"`
+
+	// RateLimited is when a rate limit last refused a call, written by the
+	// Leash gateway.
+	// +optional
+	RateLimited *RateLimitedStatus `json:"rateLimited,omitempty"`
 
 	// Conditions: Ready and Degraded.
 	// +optional

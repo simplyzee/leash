@@ -55,6 +55,7 @@ helm install leash leash/leash -n leash-system --create-namespace \
 | `gateway.topologySpreadConstraints` | `[]` | A soft spread across nodes when empty |
 | `gateway.port` | `8080` | The agents' port |
 | `gateway.metricsPort` | `9090` | |
+| `gateway.peerPort` | `8083` | Replicas share [rate limit](rate-limits.md) counts on this port |
 | `gateway.usageFlushInterval` | `15s` | How often tokens are written to policy status |
 | `gateway.approvalPollInterval` | `2s` | How often a held call checks its ToolApproval |
 | `gateway.logLevel` | `info` | |

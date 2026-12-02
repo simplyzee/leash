@@ -23,6 +23,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 
 	"github.com/simplyzee/leash/internal/audit"
+	"github.com/simplyzee/leash/internal/ratelimit"
 )
 
 const (
@@ -59,8 +60,12 @@ type Server struct {
 	Config   *Config
 	Resolver Resolver
 	Budget   *Budget
-	Approver Approver
-	Metrics  *Metrics
+	// Limiter enforces spec.rateLimits; no rate limits if nil.
+	Limiter *ratelimit.Limiter
+	// RateLimited records when policies were rate limited; optional.
+	RateLimited *RateLimitRecorder
+	Approver    Approver
+	Metrics     *Metrics
 	// Audit receives every decision; nothing is recorded if nil.
 	Audit audit.Sink
 	Log   logr.Logger
@@ -191,6 +196,16 @@ func (s *Server) serveModel(w http.ResponseWriter, r *http.Request, c *Caller, p
 		return
 	}
 
+	if rl := s.limitModelCall(c.Policy); rl != nil {
+		w.Header().Set("Retry-After", strconv.Itoa(rl.retrySeconds()))
+		log.Info("model call refused: rate limited", "limit", rl.limit, "used", rl.res.Used, "allowed", rl.res.Allowed)
+		s.count(c, "model", "rate_limited")
+		s.record(c, audit.Event{Action: audit.ActionModelCall, Decision: audit.RateLimited, Provider: provider, Model: model, Limit: rl.limit, Reason: rl.reason()})
+		s.noteRateLimited(c.Policy, rl.limit)
+		writeHTTPError(w, http.StatusTooManyRequests, "rate_limit_error", "Leash: "+rl.reason())
+		return
+	}
+
 	s.count(c, "model", "allowed")
 	s.record(c, audit.Event{Action: audit.ActionModelCall, Decision: audit.Allowed, Provider: provider, Model: model})
 	proxy := &httputil.ReverseProxy{
@@ -201,6 +216,7 @@ func (s *Server) serveModel(w http.ResponseWriter, r *http.Request, c *Caller, p
 		ModifyResponse: func(resp *http.Response) error {
 			resp.Body = newMeteredBody(resp.Body, isEventStream(resp.Header), func(u Usage) {
 				s.Budget.Add(c.Policy, u.Input, u.Output)
+				s.countModelTokens(c.Policy, u)
 				if u.Input > 0 || u.Output > 0 {
 					s.record(c, audit.Event{Action: audit.ActionModelUsage, Provider: provider, Model: model,
 						InputTokens: u.Input, OutputTokens: u.Output})
@@ -325,6 +341,16 @@ func (s *Server) serveMCP(w http.ResponseWriter, r *http.Request, c *Caller, ser
 				decision, reason, rule := ToolCallDecision(c.Policy, server, params.Name, params.Arguments)
 				if decision == NeedsApproval && batch {
 					decision, reason = Deny, "batched tool calls that need approval are not supported"
+				}
+				if decision != Deny {
+					if rl := s.limitToolCall(c.Policy); rl != nil {
+						log.Info("tool call refused: rate limited", "tool", params.Name, "used", rl.res.Used, "allowed", rl.res.Allowed)
+						s.count(c, "mcp", "rate_limited")
+						s.record(c, audit.Event{Action: audit.ActionMCPCall, Decision: audit.RateLimited, Server: server, Tool: params.Name, Limit: rl.limit, Reason: rl.reason()})
+						s.noteRateLimited(c.Policy, rl.limit)
+						writeRPCError(w, http.StatusOK, m.ID, "Leash: "+rl.reason())
+						return
+					}
 				}
 				switch decision {
 				case Deny:

@@ -62,6 +62,10 @@ gateway:
   topologySpreadConstraints: []
   port: 8080
   metricsPort: 9090
+  # Replicas send each other their rate limit counts on this port, so limits
+  # hold across replicas. If replicas can't reach each other, each allows an
+  # equal share of every limit.
+  peerPort: 8083
   usageFlushInterval: 15s
   approvalPollInterval: 2s
   logLevel: info

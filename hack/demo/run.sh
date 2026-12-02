@@ -292,5 +292,25 @@ eventually 60 "and clears it once the policy is gone" not_widened
 guarded() { [[ $(kubectl -n agents get agentidentity claude-agent -o jsonpath='{.status.conditions[?(@.type=="UnguardedPods")].status}') == False ]]; }
 eventually 30 "AgentIdentity: every pod using its ServiceAccount is guarded" guarded
 
+pause
+
+title "14. Rate limits"
+say "Budgets cap a day. Rate limits cap a minute, shared by the agent's pods and by"
+say "both gateway replicas, which send each other their counts every second."
+show "kubectl -n agents patch agentpolicy claude-agent --type merge -p '{\"spec\":{\"rateLimits\":{\"modelRequestsPerMinute\":3}}}'"
+kubectl -n agents patch agentpolicy claude-agent --type merge -p '{"spec":{"rateLimits":{"modelRequestsPerMinute":3}}}' >/dev/null
+peers_sharing() { [[ $(gateway_logs | grep -c 'sharing rate limit counts') -ge 2 ]]; }
+eventually 30 "both gateway replicas share rate limit counts" peers_sharing
+sleep 3 # let the replicas exchange counts at least once
+limited() { model_call claude-sonnet-4-5 5; code_is 429 && body_has "rate limit of 3 model requests a minute"; }
+eventually 60 "a model call over the limit gets 429" limited
+echo "  $BODY"
+peers_trusted() { ! gateway_logs | grep -q 'refused rate limit counts'; }
+if peers_trusted; then pass "replicas accept each other's counts (TokenReview)"; else fail "a replica refused another's counts"; fi
+rate_status() { [[ $(kubectl -n agents get agentpolicy claude-agent -o jsonpath='{.status.rateLimited.limit}') == modelRequestsPerMinute ]]; }
+eventually 30 "AgentPolicy status records the limit" rate_status
+kubectl -n agents patch agentpolicy claude-agent --type json -p '[{"op":"remove","path":"/spec/rateLimits"}]' >/dev/null
+eventually 30 "without the limit, model calls work again" allowed_model_ok
+
 printf '\n\033[1m%d passed, %d failed\033[0m\n' "$PASSED" "$FAILED"
 [[ $FAILED -eq 0 ]]

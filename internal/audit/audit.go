@@ -42,6 +42,9 @@ const (
 	Approved          = "approved"
 	ApprovalDenied    = "approval_denied"
 	ApprovalError     = "approval_error"
+	// RateLimited calls were refused by spec.rateLimits. The log writes at most
+	// one a minute per policy and limit; see Event.Suppressed.
+	RateLimited = "rate_limited"
 )
 
 // Event is one audit line.
@@ -59,8 +62,12 @@ type Event struct {
 	Model     string    `json:"model,omitempty"`
 	Server    string    `json:"server,omitempty"`
 	Tool      string    `json:"tool,omitempty"`
-	Rule      string    `json:"rule,omitempty"` // the AgentPolicy tool rule that decided, if any
-	Reason    string    `json:"reason,omitempty"`
+	Rule      string    `json:"rule,omitempty"`  // the AgentPolicy tool rule that decided, if any
+	Limit     string    `json:"limit,omitempty"` // the spec.rateLimits field that was reached
+	// Suppressed counts the same refusals left out of the log since the last
+	// line for this policy and limit.
+	Suppressed int    `json:"suppressed,omitempty"`
+	Reason     string `json:"reason,omitempty"`
 
 	InputTokens  int64 `json:"input_tokens,omitempty"`
 	OutputTokens int64 `json:"output_tokens,omitempty"`
@@ -91,7 +98,17 @@ type Writer struct {
 	mu     sync.Mutex
 	enc    *json.Encoder
 	now    func() time.Time
+	// limited throttles rate_limited lines, by namespace/policy/limit.
+	limited map[string]*throttle
 }
+
+type throttle struct {
+	last       time.Time
+	suppressed int
+}
+
+// rateLimitedEvery is how often a rate_limited line is written per policy and limit.
+const rateLimitedEvery = time.Minute
 
 // NewWriter writes audit lines for source ("gateway" or "operator") to w.
 func NewWriter(w io.Writer, source string) *Writer {
@@ -109,5 +126,31 @@ func (w *Writer) Record(e Event) {
 	e.Time = e.Time.UTC()
 	w.mu.Lock()
 	defer w.mu.Unlock()
+	if e.Decision == RateLimited && !w.letThrough(&e) {
+		return
+	}
 	_ = w.enc.Encode(e)
+}
+
+// letThrough reports whether a rate_limited line is written, at most one a
+// minute per policy and limit, counting the ones left out. Callers hold mu.
+func (w *Writer) letThrough(e *Event) bool {
+	if w.limited == nil {
+		w.limited = map[string]*throttle{}
+	}
+	key := e.Namespace + "/" + e.Policy + "/" + e.Limit
+	t := w.limited[key]
+	if t != nil && e.Time.Sub(t.last) < rateLimitedEvery {
+		t.suppressed++
+		return false
+	}
+	if t == nil {
+		if len(w.limited) > 10000 {
+			w.limited = map[string]*throttle{}
+		}
+		t = &throttle{}
+		w.limited[key] = t
+	}
+	e.Suppressed, t.suppressed, t.last = t.suppressed, 0, e.Time
+	return true
 }

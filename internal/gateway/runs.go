@@ -97,7 +97,7 @@ func (r *RunRecorder) Record(e audit.Event) {
 	}
 	st.LastActivity = &t
 
-	refused := e.Decision == audit.Denied || e.Decision == audit.BudgetExhausted ||
+	refused := e.Decision == audit.Denied || e.Decision == audit.BudgetExhausted || e.Decision == audit.RateLimited ||
 		e.Decision == audit.ApprovalDenied || e.Decision == audit.ApprovalError
 	if refused {
 		st.Denied++

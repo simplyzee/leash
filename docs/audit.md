@@ -66,11 +66,15 @@ from the components' ordinary logs:
 
 | `action`          | `decision` values | Extra fields |
 |-------------------|-------------------|--------------|
-| `model.call`      | `allowed`, `denied`, `budget_exhausted` | `provider`, `model`, `reason` |
+| `model.call`      | `allowed`, `denied`, `budget_exhausted`, `rate_limited` | `provider`, `model`, `limit` and `suppressed` (when `rate_limited`), `reason` |
 | `model.usage`     | (none)            | `provider`, `model`, `input_tokens`, `output_tokens` |
-| `mcp.call`        | `allowed`, `denied`, `approval_requested`, `approved`, `approval_denied`, `approval_error` | `server`, `tool`, `rule` (when a [tool rule](tool-rules.md) decided), `reason` |
+| `mcp.call`        | `allowed`, `denied`, `rate_limited`, `approval_requested`, `approved`, `approval_denied`, `approval_error` | `server`, `tool`, `rule` (when a [tool rule](tool-rules.md) decided), `limit` and `suppressed` (when `rate_limited`), `reason` |
 | `mcp.access`      | `denied` (server not allowed by the policy) | `server`, `reason` |
 | `policy.freeze`, `policy.unfreeze` | (none) | `reason` |
+
+`rate_limited` lines are written at most once a minute per policy and limit;
+`suppressed` counts the refusals left out since the previous one. See
+[Rate limits](rate-limits.md).
 
 Tool arguments are never logged: they can hold secrets. A held call's
 arguments are in its `ToolApproval`.

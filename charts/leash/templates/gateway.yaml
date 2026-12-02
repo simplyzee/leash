@@ -42,6 +42,10 @@ rules:
   - apiGroups: ["leash.simplyzee.dev"]
     resources: ["agentruns/status"]
     verbs: ["patch"]
+  # Check the tokens other gateway replicas send with their rate limit counts.
+  - apiGroups: ["authentication.k8s.io"]
+    resources: ["tokenreviews"]
+    verbs: ["create"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
@@ -137,6 +141,7 @@ spec:
             - --approval-poll-interval={{ .Values.gateway.approvalPollInterval }}
             - --zap-log-level={{ .Values.gateway.logLevel }}
             - --audit-log={{ .Values.audit.log }}
+            - --peer-listen-address=:{{ .Values.gateway.peerPort }}
             {{- if .Values.gateway.slack.interactive }}
             - --slack-listen-address=:{{ .Values.gateway.slack.port }}
             {{- with .Values.gateway.slack.approvers }}
@@ -146,10 +151,18 @@ spec:
             {{- with .Values.gateway.extraArgs }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
-          {{- with .Values.gateway.extraEnv }}
           env:
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            {{- with .Values.gateway.extraEnv }}
             {{- toYaml . | nindent 12 }}
-          {{- end }}
+            {{- end }}
           {{- if $secretName }}
           envFrom:
             - secretRef:
@@ -160,6 +173,8 @@ spec:
               containerPort: {{ .Values.gateway.port }}
             - name: metrics
               containerPort: {{ .Values.gateway.metricsPort }}
+            - name: peers
+              containerPort: {{ .Values.gateway.peerPort }}
             {{- if .Values.gateway.slack.interactive }}
             - name: slack
               containerPort: {{ .Values.gateway.slack.port }}
@@ -167,6 +182,9 @@ spec:
           volumeMounts:
             - name: config
               mountPath: /etc/leash
+              readOnly: true
+            - name: peer-token
+              mountPath: /var/run/secrets/leash/peer
               readOnly: true
           livenessProbe:
             httpGet:
@@ -188,6 +206,14 @@ spec:
         - name: config
           configMap:
             name: {{ include "leash.gateway.name" . }}-config
+        # Presented to the other replicas with rate limit counts.
+        - name: peer-token
+          projected:
+            sources:
+              - serviceAccountToken:
+                  audience: leash-gateway-peers
+                  expirationSeconds: 3600
+                  path: token
       {{- with .Values.gateway.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

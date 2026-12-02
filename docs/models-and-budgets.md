@@ -32,6 +32,11 @@ replicas, a budget can be overshot by roughly what the other replicas spend in
 one flush interval (`gateway.usageFlushInterval`, 15s by default).
 :::
 
+## How fast
+
+The budget limits how much an agent spends in a day, not how fast. To stop a
+loop using the day's budget in minutes, add [rate limits](rate-limits.md).
+
 ## Providers
 
 Provider URLs and how their keys are sent are in the gateway's registry

@@ -443,6 +443,31 @@ spec:
                       Pods with no such owner stay running, isolated.
                     type: boolean
                 type: object
+              rateLimits:
+                description: |-
+                  RateLimits cap how fast the agents may call models and tools, per minute,
+                  shared by every pod the policy selects. Calls over a limit are refused, not
+                  queued: model calls get 429 with Retry-After.
+                properties:
+                  modelRequestsPerMinute:
+                    description: ModelRequestsPerMinute caps model API requests.
+                    format: int64
+                    minimum: 1
+                    type: integer
+                  modelTokensPerMinute:
+                    description: |-
+                      ModelTokensPerMinute caps input plus output tokens. A call's tokens are
+                      known only once it finishes, so new calls are refused after the limit is
+                      reached, and a call in flight can take the total past it.
+                    format: int64
+                    minimum: 1
+                    type: integer
+                  toolCallsPerMinute:
+                    description: ToolCallsPerMinute caps MCP tools/call requests.
+                    format: int64
+                    minimum: 1
+                    type: integer
+                type: object
             required:
             - agentSelector
             type: object
@@ -538,6 +563,24 @@ spec:
                 - Frozen
                 - Error
                 type: string
+              rateLimited:
+                description: |-
+                  RateLimited is when a rate limit last refused a call, written by the
+                  Leash gateway.
+                properties:
+                  lastTime:
+                    description: |-
+                      LastTime is when it last refused a call, written at most about once a
+                      minute.
+                    format: date-time
+                    type: string
+                  limit:
+                    description: Limit is the field of spec.rateLimits that was reached.
+                    type: string
+                required:
+                - lastTime
+                - limit
+                type: object
               scaledDown:
                 description: |-
                   ScaledDown lists the workloads the kill switch scaled to zero, to be

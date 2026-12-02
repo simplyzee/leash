@@ -26,3 +26,7 @@ rules:
 - apiGroups: ["leash.simplyzee.dev"]
   resources: ["agentruns/status"]
   verbs: ["patch"]
+# Check the tokens other gateway replicas send with their rate limit counts.
+- apiGroups: ["authentication.k8s.io"]
+  resources: ["tokenreviews"]
+  verbs: ["create"]

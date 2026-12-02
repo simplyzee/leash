@@ -55,6 +55,7 @@ spec:
 | `mcp.servers[]` | Per MCP server: `name`, and `allowTools`, `denyTools` and `requireApproval`, each accepting globs. `denyTools` wins, then `requireApproval`, then `allowTools`. |
 | `mcp.servers[].toolRules` | Deny a call, or hold it for approval, based on its arguments. See [Rules on tool arguments](tool-rules.md). |
 | `mcp.approvalTimeout` | How long a held call waits for a human, from `30s` to `1h`. Default `5m`. |
+| `rateLimits` | Per-minute limits on model requests, model tokens and tool calls. See [Rate limits](rate-limits.md). |
 | `frozen` | The [kill switch](kill-switch.md). |
 | `onFreeze.scaleToZero` | Also scale the agents' Deployments and StatefulSets to zero while frozen. |
 
@@ -66,6 +67,7 @@ spec:
 | `backend` | `cilium` or `kubernetes`. |
 | `networkPolicy` | The name of the policy Leash generated. |
 | `usage` | Today's tokens (`day`, `inputTokens`, `outputTokens`, `totalTokens`) and whether the budget is `exhausted`. |
+| `rateLimited` | The last rate limit reached, and when. |
 | `scaledDown` | Workloads the kill switch scaled to zero, with the replicas to restore. |
 | `frozenAt` | When the kill switch was last engaged. |
 | `conditions` | `Ready`, `Degraded` and `EgressWidened`. See [Metrics and conditions](metrics-and-conditions.md). |

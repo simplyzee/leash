@@ -46,6 +46,18 @@ spec:
           containerPort: 8080
         - name: metrics
           containerPort: 9090
+        # Other replicas send rate limit counts here.
+        - name: peers
+          containerPort: 8083
+        env:
+        - name: POD_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.name
+        - name: POD_NAMESPACE
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.namespace
         envFrom:
         # Provider keys (ANTHROPIC_API_KEY, ...) and SLACK_WEBHOOK_URL.
         - secretRef:
@@ -54,6 +66,9 @@ spec:
         volumeMounts:
         - name: config
           mountPath: /etc/leash
+          readOnly: true
+        - name: peer-token
+          mountPath: /var/run/secrets/leash/peer
           readOnly: true
         securityContext:
           allowPrivilegeEscalation: false
@@ -82,4 +97,12 @@ spec:
       - name: config
         configMap:
           name: gateway-config
+      # Presented to the other replicas with rate limit counts.
+      - name: peer-token
+        projected:
+          sources:
+          - serviceAccountToken:
+              audience: leash-gateway-peers
+              expirationSeconds: 3600
+              path: token
       terminationGracePeriodSeconds: 35

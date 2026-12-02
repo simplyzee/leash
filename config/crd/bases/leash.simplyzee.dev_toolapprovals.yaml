@@ -91,6 +91,10 @@ spec:
                 description: Reason is an optional note from the person deciding.
                 maxLength: 1024
                 type: string
+              rule:
+                description: Rule is the AgentPolicy tool rule that held the call,
+                  if one did.
+                type: string
               server:
                 description: Server is the MCP server, from the gateway registry.
                 type: string
@@ -106,7 +110,8 @@ spec:
             x-kubernetes-validations:
             - message: only decision can be changed
               rule: self.policy == oldSelf.policy && self.pod == oldSelf.pod && self.server
-                == oldSelf.server && self.tool == oldSelf.tool
+                == oldSelf.server && self.tool == oldSelf.tool && has(self.rule) ==
+                has(oldSelf.rule) && (!has(self.rule) || self.rule == oldSelf.rule)
             - message: decision is final once made
               rule: '!has(oldSelf.decision) || (has(self.decision) && self.decision
                 == oldSelf.decision)'

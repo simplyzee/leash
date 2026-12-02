@@ -34,6 +34,7 @@ type ApprovalRequest struct {
 	Server    string
 	Tool      string
 	Arguments json.RawMessage
+	Rule      string // the tool rule that held the call, if one did
 	Timeout   time.Duration
 }
 
@@ -102,6 +103,7 @@ func (a *KubeApprover) Approve(ctx context.Context, req ApprovalRequest) (bool, 
 			Server:    req.Server,
 			Tool:      req.Tool,
 			Arguments: args,
+			Rule:      req.Rule,
 			ExpiresAt: &expires,
 		},
 	}

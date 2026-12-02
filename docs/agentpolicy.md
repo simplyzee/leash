@@ -53,6 +53,7 @@ spec:
 | `models.allow` | Model names the agents may call. `*` globs are allowed. |
 | `models.dailyTokenBudget` | Input plus output tokens per UTC day, shared by every pod the policy selects. |
 | `mcp.servers[]` | Per MCP server: `name`, and `allowTools`, `denyTools` and `requireApproval`, each accepting globs. `denyTools` wins, then `requireApproval`, then `allowTools`. |
+| `mcp.servers[].toolRules` | Deny a call, or hold it for approval, based on its arguments. See [Rules on tool arguments](tool-rules.md). |
 | `mcp.approvalTimeout` | How long a held call waits for a human, from `30s` to `1h`. Default `5m`. |
 | `frozen` | The [kill switch](kill-switch.md). |
 | `onFreeze.scaleToZero` | Also scale the agents' Deployments and StatefulSets to zero while frozen. |

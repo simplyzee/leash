@@ -68,7 +68,7 @@ from the components' ordinary logs:
 |-------------------|-------------------|--------------|
 | `model.call`      | `allowed`, `denied`, `budget_exhausted` | `provider`, `model`, `reason` |
 | `model.usage`     | (none)            | `provider`, `model`, `input_tokens`, `output_tokens` |
-| `mcp.call`        | `allowed`, `denied`, `approval_requested`, `approved`, `approval_denied`, `approval_error` | `server`, `tool`, `reason` |
+| `mcp.call`        | `allowed`, `denied`, `approval_requested`, `approved`, `approval_denied`, `approval_error` | `server`, `tool`, `rule` (when a [tool rule](tool-rules.md) decided), `reason` |
 | `mcp.access`      | `denied` (server not allowed by the policy) | `server`, `reason` |
 | `policy.freeze`, `policy.unfreeze` | (none) | `reason` |
 

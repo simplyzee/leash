@@ -27,6 +27,7 @@ import (
 
 	leashv1alpha1 "github.com/simplyzee/leash/api/v1alpha1"
 	"github.com/simplyzee/leash/internal/audit"
+	"github.com/simplyzee/leash/internal/toolrules"
 )
 
 // Condition reasons and event reasons.
@@ -149,6 +150,7 @@ func (r *AgentPolicyReconciler) Reconcile(ctx context.Context, req ctrl.Request)
 		setReady(policy, leashv1alpha1.PhaseEnforced, metav1.ConditionTrue, ReasonEnforced,
 			fmt.Sprintf("Egress allowlist enforced by %s network policy %s", r.Backend.Name(), obj.GetName()))
 	}
+	warnings = append(warnings, toolRuleWarnings(policy)...)
 	r.setDegraded(policy, original, warnings)
 	r.setWidened(ctx, policy, original)
 
@@ -260,4 +262,24 @@ func (r *AgentPolicyReconciler) SetupWithManager(mgr ctrl.Manager) error {
 			builder.WithPredicates(predicate.GenerationChangedPredicate{})).
 		Named("agentpolicy").
 		Complete(r)
+}
+
+// toolRuleWarnings compiles each MCP server's tool rules. The gateway denies every
+// tool call to a server whose rules don't compile, so they're reported as rules
+// that can't be enforced (and fail closed), without holding up the network policy.
+func toolRuleWarnings(p *leashv1alpha1.AgentPolicy) []string {
+	if p.Spec.MCP == nil {
+		return nil
+	}
+	var out []string
+	for _, srv := range p.Spec.MCP.Servers {
+		if len(srv.ToolRules) == 0 {
+			continue
+		}
+		if _, err := toolrules.Compile(srv.ToolRules); err != nil {
+			out = append(out, fmt.Sprintf("mcp.servers[%s].toolRules don't compile, so the gateway denies every call to %s: %s",
+				srv.Name, srv.Name, strings.ReplaceAll(err.Error(), "\n", "; ")))
+		}
+	}
+	return out
 }

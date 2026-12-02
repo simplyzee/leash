@@ -59,6 +59,7 @@ type Event struct {
 	Model     string    `json:"model,omitempty"`
 	Server    string    `json:"server,omitempty"`
 	Tool      string    `json:"tool,omitempty"`
+	Rule      string    `json:"rule,omitempty"` // the AgentPolicy tool rule that decided, if any
 	Reason    string    `json:"reason,omitempty"`
 
 	InputTokens  int64 `json:"input_tokens,omitempty"`

@@ -133,6 +133,61 @@ type MCPServerRule struct {
 	// +optional
 	// +listType=atomic
 	RequireApproval []string `json:"requireApproval,omitempty"`
+
+	// ToolRules check each call's arguments. They only ever make the rules above
+	// stricter: a call that allowTools, denyTools and requireApproval let through
+	// or hold is then checked against these rules in order, and the first that
+	// matches denies it or holds it for approval.
+	// +optional
+	// +listType=map
+	// +listMapKey=name
+	// +kubebuilder:validation:MaxItems=32
+	ToolRules []ToolRule `json:"toolRules,omitempty"`
+}
+
+// ToolRuleAction is what happens to a call that matches a ToolRule.
+// +kubebuilder:validation:Enum=Deny;RequireApproval
+type ToolRuleAction string
+
+const (
+	// ToolRuleDeny refuses the call.
+	ToolRuleDeny ToolRuleAction = "Deny"
+	// ToolRuleRequireApproval holds the call for a human, through a ToolApproval.
+	ToolRuleRequireApproval ToolRuleAction = "RequireApproval"
+)
+
+// ToolRule denies a tool call, or holds it for approval, when a CEL condition on
+// its arguments is true.
+type ToolRule struct {
+	// Name identifies the rule in refusals, audit events and ToolApprovals.
+	// +required
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=63
+	// +kubebuilder:validation:Pattern=`^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`
+	Name string `json:"name"`
+
+	// Tools are the tool names (with * globs) the rule applies to.
+	// +required
+	// +kubebuilder:validation:MinItems=1
+	// +listType=atomic
+	Tools []string `json:"tools"`
+
+	// When is a CEL expression over args, the call's arguments object, that
+	// returns true when the rule applies. Use has(args.x) for optional fields.
+	// If it fails to evaluate, the call is denied.
+	// +required
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=4096
+	When string `json:"when"`
+
+	// Action is Deny or RequireApproval.
+	// +required
+	Action ToolRuleAction `json:"action"`
+
+	// Message is added to the refusal or approval request, to say why.
+	// +optional
+	// +kubebuilder:validation:MaxLength=256
+	Message string `json:"message,omitempty"`
 }
 
 // FreezeSpec says what else the kill switch does.

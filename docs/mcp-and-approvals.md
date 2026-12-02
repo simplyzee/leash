@@ -18,6 +18,9 @@ Register the server in the gateway's `mcpServers` and point the agent at
 `http://leash-gateway.leash-system.svc:8080/mcp/<server>`. Denied tools are
 removed from the server's tool list, and refused if the agent calls them anyway.
 
+To decide by a call's arguments, for example only in certain repos, add
+[tool rules](tool-rules.md).
+
 ## Held calls
 
 A call to a `requireApproval` tool waits while the gateway creates a

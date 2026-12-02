@@ -16,7 +16,7 @@ const (
 
 // ToolApprovalSpec describes one MCP tool call waiting for a human decision.
 // The Leash gateway fills in everything except decision.
-// +kubebuilder:validation:XValidation:rule="self.policy == oldSelf.policy && self.pod == oldSelf.pod && self.server == oldSelf.server && self.tool == oldSelf.tool",message="only decision can be changed"
+// +kubebuilder:validation:XValidation:rule="self.policy == oldSelf.policy && self.pod == oldSelf.pod && self.server == oldSelf.server && self.tool == oldSelf.tool && has(self.rule) == has(oldSelf.rule) && (!has(self.rule) || self.rule == oldSelf.rule)",message="only decision can be changed"
 // +kubebuilder:validation:XValidation:rule="!has(oldSelf.decision) || (has(self.decision) && self.decision == oldSelf.decision)",message="decision is final once made"
 type ToolApprovalSpec struct {
 	// Policy is the AgentPolicy that requires the approval.
@@ -38,6 +38,10 @@ type ToolApprovalSpec struct {
 	// Arguments are the call's JSON arguments, truncated to 4 KiB.
 	// +optional
 	Arguments string `json:"arguments,omitempty"`
+
+	// Rule is the AgentPolicy tool rule that held the call, if one did.
+	// +optional
+	Rule string `json:"rule,omitempty"`
 
 	// ExpiresAt is when the gateway stops waiting and refuses the call.
 	// +optional

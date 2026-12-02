@@ -336,6 +336,62 @@ spec:
                             type: string
                           type: array
                           x-kubernetes-list-type: atomic
+                        toolRules:
+                          description: |-
+                            ToolRules check each call's arguments. They only ever make the rules above
+                            stricter: a call that allowTools, denyTools and requireApproval let through
+                            or hold is then checked against these rules in order, and the first that
+                            matches denies it or holds it for approval.
+                          items:
+                            description: |-
+                              ToolRule denies a tool call, or holds it for approval, when a CEL condition on
+                              its arguments is true.
+                            properties:
+                              action:
+                                description: Action is Deny or RequireApproval.
+                                enum:
+                                - Deny
+                                - RequireApproval
+                                type: string
+                              message:
+                                description: Message is added to the refusal or approval
+                                  request, to say why.
+                                maxLength: 256
+                                type: string
+                              name:
+                                description: Name identifies the rule in refusals,
+                                  audit events and ToolApprovals.
+                                maxLength: 63
+                                minLength: 1
+                                pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                                type: string
+                              tools:
+                                description: Tools are the tool names (with * globs)
+                                  the rule applies to.
+                                items:
+                                  type: string
+                                minItems: 1
+                                type: array
+                                x-kubernetes-list-type: atomic
+                              when:
+                                description: |-
+                                  When is a CEL expression over args, the call's arguments object, that
+                                  returns true when the rule applies. Use has(args.x) for optional fields.
+                                  If it fails to evaluate, the call is denied.
+                                maxLength: 4096
+                                minLength: 1
+                                type: string
+                            required:
+                            - action
+                            - name
+                            - tools
+                            - when
+                            type: object
+                          maxItems: 32
+                          type: array
+                          x-kubernetes-list-map-keys:
+                          - name
+                          x-kubernetes-list-type: map
                       required:
                       - name
                       type: object

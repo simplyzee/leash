@@ -7,11 +7,14 @@ Copyright 2026 simplyzee.
 package gateway
 
 import (
+	"encoding/json"
 	"fmt"
 	"path"
+	"sync"
 	"time"
 
 	leashv1alpha1 "github.com/simplyzee/leash/api/v1alpha1"
+	"github.com/simplyzee/leash/internal/toolrules"
 )
 
 // Decision is the outcome for an MCP tool call.
@@ -111,6 +114,74 @@ func ToolDecision(p *leashv1alpha1.AgentPolicy, server, tool string) (Decision, 
 		return Deny, fmt.Sprintf("tool %q is not in the AgentPolicy allowTools", tool)
 	}
 	return Allow, ""
+}
+
+// ToolCallDecision decides one tools/call. The tool name is checked first, as
+// ToolDecision does; a call that is allowed or held is then checked against the
+// server's tool rules, which can deny it or hold it but never let more through.
+// rule names the tool rule that decided, if one did.
+func ToolCallDecision(p *leashv1alpha1.AgentPolicy, server, tool string, args json.RawMessage) (d Decision, reason, rule string) {
+	d, reason = ToolDecision(p, server, tool)
+	if d == Deny {
+		return d, reason, ""
+	}
+	sr := serverRule(p, server)
+	if sr == nil || len(sr.ToolRules) == 0 {
+		return d, reason, ""
+	}
+	rules, err := compiledRules.get(p, server, sr.ToolRules)
+	if err != nil {
+		return Deny, fmt.Sprintf("the AgentPolicy's tool rules for MCP server %q are invalid, so its tool calls are denied: %v", server, err), ""
+	}
+	m, err := toolrules.Match(rules, tool, args)
+	if m != nil {
+		rule = m.Name
+	}
+	switch {
+	case err != nil:
+		return Deny, fmt.Sprintf("tool %q is denied because the tool rules couldn't check it: %v", tool, err), rule
+	case m == nil:
+		return d, reason, ""
+	case m.Action == leashv1alpha1.ToolRuleRequireApproval:
+		return NeedsApproval, withMessage(fmt.Sprintf("tool %q requires human approval under rule %q", tool, m.Name), m.Message), rule
+	default:
+		return Deny, withMessage(fmt.Sprintf("tool %q is denied by rule %q", tool, m.Name), m.Message), rule
+	}
+}
+
+func withMessage(reason, msg string) string {
+	if msg == "" {
+		return reason
+	}
+	return reason + ": " + msg
+}
+
+// ruleCache keeps compiled tool rules per policy generation and server.
+type ruleCache struct {
+	mu sync.Mutex
+	m  map[string]compiled
+}
+
+type compiled struct {
+	rules []toolrules.Rule
+	err   error
+}
+
+var compiledRules = &ruleCache{m: map[string]compiled{}}
+
+func (c *ruleCache) get(p *leashv1alpha1.AgentPolicy, server string, rules []leashv1alpha1.ToolRule) ([]toolrules.Rule, error) {
+	key := fmt.Sprintf("%s/%d/%s", p.UID, p.Generation, server)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if v, ok := c.m[key]; ok && p.UID != "" {
+		return v.rules, v.err
+	}
+	rs, err := toolrules.Compile(rules)
+	if len(c.m) > 1024 { // old generations; cheap to recompile
+		c.m = map[string]compiled{}
+	}
+	c.m[key] = compiled{rs, err}
+	return rs, err
 }
 
 const defaultApprovalTimeout = 5 * time.Minute

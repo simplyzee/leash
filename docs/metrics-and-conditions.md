@@ -30,7 +30,7 @@ The operator serves the standard controller-runtime metrics on `:8080/metrics`.
 | Condition | True means | Reasons |
 |---|---|---|
 | `Ready` | The policy is written to the network backend | `Enforced`, `Frozen`, `InvalidPolicy`, `BackendError`, `ScaleFailed` |
-| `Degraded` | Some rules can't be enforced by this backend, and fail closed | `UnsupportedRules`, `AllRulesEnforced` |
+| `Degraded` | Some rules can't be enforced, and fail closed: egress rules this backend can't express, or tool rules that don't compile | `UnsupportedRules`, `AllRulesEnforced` |
 | `EgressWidened` | Other network policies also allow egress from these agents | `OtherPoliciesAllowEgress`, `NoOtherPolicies` |
 
 ## AgentIdentity conditions

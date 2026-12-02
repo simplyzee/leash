@@ -95,8 +95,12 @@ func approvalArgs(ta *leashv1alpha1.ToolApproval) string {
 
 // approvalSummary is the message's first block, and its notification text.
 func approvalSummary(ta *leashv1alpha1.ToolApproval) string {
-	return fmt.Sprintf("Agent %s (policy %s) wants to call %s on MCP server %s.",
+	s := fmt.Sprintf("Agent %s (policy %s) wants to call %s on MCP server %s.",
 		slackCode(ta.Namespace+"/"+ta.Spec.Pod), slackCode(ta.Spec.Policy), slackCode(ta.Spec.Tool), slackCode(ta.Spec.Server))
+	if ta.Spec.Rule != "" {
+		s += " Held by rule " + slackCode(ta.Spec.Rule) + "."
+	}
+	return s
 }
 
 func mrkdwn(text string) map[string]interface{} {

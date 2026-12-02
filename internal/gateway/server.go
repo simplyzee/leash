@@ -322,41 +322,41 @@ func (s *Server) serveMCP(w http.ResponseWriter, r *http.Request, c *Caller, ser
 			case "tools/call":
 				var params toolCallParams
 				_ = json.Unmarshal(m.Params, &params)
-				decision, reason := ToolDecision(c.Policy, server, params.Name)
+				decision, reason, rule := ToolCallDecision(c.Policy, server, params.Name, params.Arguments)
 				if decision == NeedsApproval && batch {
 					decision, reason = Deny, "batched tool calls that need approval are not supported"
 				}
 				switch decision {
 				case Deny:
-					log.Info("tool call refused", "tool", params.Name, "reason", reason)
+					log.Info("tool call refused", "tool", params.Name, "rule", rule, "reason", reason)
 					s.count(c, "mcp", "denied")
-					s.record(c, audit.Event{Action: audit.ActionMCPCall, Decision: audit.Denied, Server: server, Tool: params.Name, Reason: reason})
+					s.record(c, audit.Event{Action: audit.ActionMCPCall, Decision: audit.Denied, Server: server, Tool: params.Name, Rule: rule, Reason: reason})
 					writeRPCError(w, http.StatusOK, m.ID, "Leash: "+reason)
 					return
 				case NeedsApproval:
-					log.Info("tool call waiting for approval", "tool", params.Name)
-					s.record(c, audit.Event{Action: audit.ActionMCPCall, Decision: audit.ApprovalRequested, Server: server, Tool: params.Name})
+					log.Info("tool call waiting for approval", "tool", params.Name, "rule", rule)
+					s.record(c, audit.Event{Action: audit.ActionMCPCall, Decision: audit.ApprovalRequested, Server: server, Tool: params.Name, Rule: rule})
 					approved, why, err := s.Approver.Approve(r.Context(), ApprovalRequest{
-						Caller: c, Server: server, Tool: params.Name, Arguments: params.Arguments,
+						Caller: c, Server: server, Tool: params.Name, Arguments: params.Arguments, Rule: rule,
 						Timeout: approvalTimeout(c.Policy),
 					})
 					if err != nil {
 						log.Error(err, "approval failed", "tool", params.Name)
 						s.count(c, "mcp", "approval_error")
-						s.record(c, audit.Event{Action: audit.ActionMCPCall, Decision: audit.ApprovalError, Server: server, Tool: params.Name, Reason: err.Error()})
+						s.record(c, audit.Event{Action: audit.ActionMCPCall, Decision: audit.ApprovalError, Server: server, Tool: params.Name, Rule: rule, Reason: err.Error()})
 						writeRPCError(w, http.StatusOK, m.ID, "Leash: approval failed")
 						return
 					}
 					if !approved {
 						log.Info("tool call not approved", "tool", params.Name, "reason", why)
 						s.count(c, "mcp", "approval_denied")
-						s.record(c, audit.Event{Action: audit.ActionMCPCall, Decision: audit.ApprovalDenied, Server: server, Tool: params.Name, Reason: why})
+						s.record(c, audit.Event{Action: audit.ActionMCPCall, Decision: audit.ApprovalDenied, Server: server, Tool: params.Name, Rule: rule, Reason: why})
 						writeRPCError(w, http.StatusOK, m.ID, "Leash: "+why)
 						return
 					}
 					log.Info("tool call approved", "tool", params.Name)
 					s.count(c, "mcp", "approved")
-					s.record(c, audit.Event{Action: audit.ActionMCPCall, Decision: audit.Approved, Server: server, Tool: params.Name})
+					s.record(c, audit.Event{Action: audit.ActionMCPCall, Decision: audit.Approved, Server: server, Tool: params.Name, Rule: rule})
 				}
 				calls = append(calls, params.Name)
 			}

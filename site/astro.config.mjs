@@ -61,6 +61,7 @@ export default defineConfig({
           { slug: 'docs/kill-switch' },
           { slug: 'docs/models-and-budgets' },
           { slug: 'docs/mcp-and-approvals' },
+          { slug: 'docs/tool-rules' },
           { slug: 'docs/vault' },
           { slug: 'docs/audit' },
           { slug: 'docs/kubectl-leash' },

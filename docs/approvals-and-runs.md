@@ -36,7 +36,7 @@ NAME             POLICY         POD              PHASE     TOKENS   MODEL CALLS 
 claude-agent-0   claude-agent   claude-agent-0   Running   48210    37            12           2        40s
 ```
 
-It holds tokens, model and tool calls, refusals and approvals, the models and
+It holds tokens, model and tool calls, refusals, approvals and secrets redacted, the models and
 tools used, and the last refusal with its reason. It is `Running` while the pod
 exists, then `Completed`, and is deleted after 7 days (`audit.runRetention`).
 More in [Audit trail and dashboards](audit.md).

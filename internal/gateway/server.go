@@ -24,6 +24,7 @@ import (
 
 	"github.com/simplyzee/leash/internal/audit"
 	"github.com/simplyzee/leash/internal/ratelimit"
+	"github.com/simplyzee/leash/internal/redact"
 )
 
 const (
@@ -33,8 +34,9 @@ const (
 
 // Metrics are the gateway's Prometheus metrics.
 type Metrics struct {
-	Requests *prometheus.CounterVec
-	Tokens   *prometheus.CounterVec
+	Requests   *prometheus.CounterVec
+	Tokens     *prometheus.CounterVec
+	Redactions *prometheus.CounterVec
 }
 
 // NewMetrics creates the gateway metrics and registers them with reg (if not nil).
@@ -48,9 +50,13 @@ func NewMetrics(reg prometheus.Registerer) *Metrics {
 			Name: "leash_gateway_tokens_total",
 			Help: "Model tokens used through the Leash gateway.",
 		}, []string{"namespace", "policy", "provider", "model", "direction"}),
+		Redactions: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "leash_gateway_redactions_total",
+			Help: "Secrets removed from MCP results, by detector.",
+		}, []string{"namespace", "policy", "detector"}),
 	}
 	if reg != nil {
-		reg.MustRegister(m.Requests, m.Tokens)
+		reg.MustRegister(m.Requests, m.Tokens, m.Redactions)
 	}
 	return m
 }
@@ -317,6 +323,15 @@ func (s *Server) serveMCP(w http.ResponseWriter, r *http.Request, c *Caller, ser
 		writeRPCError(w, http.StatusForbidden, nil, "Leash: "+reason)
 		return
 	}
+	red, err := redactorFor(c.Policy)
+	if err != nil {
+		reason := "the AgentPolicy's redaction settings are invalid, so MCP results are withheld: " + err.Error()
+		log.Info("MCP request refused", "reason", reason)
+		s.count(c, "mcp", "denied")
+		s.record(c, audit.Event{Action: audit.ActionMCPAccess, Decision: audit.Denied, Server: server, Reason: reason})
+		writeRPCError(w, http.StatusOK, nil, "Leash: "+reason)
+		return
+	}
 
 	filterList := false
 	var calls []string // tools/call names in this request, audited once it is let through
@@ -404,29 +419,24 @@ func (s *Server) serveMCP(w http.ResponseWriter, r *http.Request, c *Caller, ser
 			writeRPCError(w, http.StatusBadGateway, nil, "Leash: upstream MCP server request failed")
 		},
 	}
-	if filterList {
-		proxy.ModifyResponse = func(resp *http.Response) error {
+	if filterList || red != nil {
+		var rewrite func([]byte) []byte
+		if filterList {
 			keep := func(tool string) bool {
 				d, _ := ToolDecision(c.Policy, server, tool)
 				return d != Deny
 			}
-			switch {
-			case isEventStream(resp.Header):
-				resp.Body = newSSERewriter(resp.Body, func(data []byte) []byte { return filterToolList(data, keep) })
-				resp.Header.Del("Content-Length")
-				resp.ContentLength = -1
-			case strings.HasPrefix(resp.Header.Get("Content-Type"), "application/json"):
-				body, err := io.ReadAll(io.LimitReader(resp.Body, maxJSONResponse))
-				resp.Body.Close()
-				if err != nil {
-					return err
-				}
-				body = filterToolList(body, keep)
-				resp.Body = io.NopCloser(bytes.NewReader(body))
-				resp.ContentLength = int64(len(body))
-				resp.Header.Set("Content-Length", strconv.Itoa(len(body)))
-			}
-			return nil
+			rewrite = func(data []byte) []byte { return filterToolList(data, keep) }
+		}
+		tool := ""
+		if len(calls) == 1 {
+			tool = calls[0]
+		}
+		proxy.ModifyResponse = func(resp *http.Response) error {
+			return s.redactResponse(resp, red, rewrite, func(res redact.Result) {
+				log.Info("redacted MCP result", "tool", tool, "secrets", res.Total(), "withheld", res.Withheld)
+				s.noteRedaction(c, server, tool, res)
+			})
 		}
 	}
 	proxy.ServeHTTP(w, r)

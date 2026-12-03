@@ -27,6 +27,7 @@ import (
 
 	leashv1alpha1 "github.com/simplyzee/leash/api/v1alpha1"
 	"github.com/simplyzee/leash/internal/audit"
+	"github.com/simplyzee/leash/internal/redact"
 	"github.com/simplyzee/leash/internal/toolrules"
 )
 
@@ -151,6 +152,11 @@ func (r *AgentPolicyReconciler) Reconcile(ctx context.Context, req ctrl.Request)
 			fmt.Sprintf("Egress allowlist enforced by %s network policy %s", r.Backend.Name(), obj.GetName()))
 	}
 	warnings = append(warnings, toolRuleWarnings(policy)...)
+	if policy.Spec.MCP != nil {
+		if _, err := redact.New(policy.Spec.MCP.Redaction); err != nil {
+			warnings = append(warnings, "mcp.redaction is invalid, so the gateway withholds every MCP result: "+err.Error())
+		}
+	}
 	r.setDegraded(policy, original, warnings)
 	r.setWidened(ctx, policy, original)
 

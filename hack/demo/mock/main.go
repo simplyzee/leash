@@ -18,6 +18,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 )
 
@@ -89,8 +90,13 @@ func main() {
 		case "tools/list":
 			result = map[string]interface{}{"tools": tools}
 		case "tools/call":
+			text := "mock: called " + msg.Params.Name
+			if msg.Params.Name == "create_issue" {
+				// A fake token in the result, for the gateway to redact.
+				text += "\nCI token: ghp_" + strings.Repeat("d3m0", 9)
+			}
 			result = map[string]interface{}{
-				"content": []map[string]string{{"type": "text", "text": "mock: called " + msg.Params.Name}},
+				"content": []map[string]string{{"type": "text", "text": text}},
 			}
 		default:
 			writeJSON(w, http.StatusOK, map[string]interface{}{

@@ -23,6 +23,7 @@ const (
 	ActionModelUsage = "model.usage" // tokens metered from a model response
 	ActionMCPCall    = "mcp.call"    // an MCP tools/call
 	ActionMCPAccess  = "mcp.access"  // any other request to an MCP server
+	ActionMCPRedact  = "mcp.redact"  // secrets found in an MCP server's response
 	ActionFreeze     = "policy.freeze"
 	ActionUnfreeze   = "policy.unfreeze"
 	// ActionScaleToZero and ActionRestore: the kill switch scaled the agents'
@@ -45,6 +46,10 @@ const (
 	// RateLimited calls were refused by spec.rateLimits. The log writes at most
 	// one a minute per policy and limit; see Event.Suppressed.
 	RateLimited = "rate_limited"
+	// Redacted: secrets were replaced in an MCP result. Withheld: the whole
+	// result was replaced by an error.
+	Redacted = "redacted"
+	Withheld = "withheld"
 )
 
 // Event is one audit line.
@@ -66,8 +71,11 @@ type Event struct {
 	Limit     string    `json:"limit,omitempty"` // the spec.rateLimits field that was reached
 	// Suppressed counts the same refusals left out of the log since the last
 	// line for this policy and limit.
-	Suppressed int    `json:"suppressed,omitempty"`
-	Reason     string `json:"reason,omitempty"`
+	Suppressed int `json:"suppressed,omitempty"`
+	// Redactions counts secrets removed from an MCP result, by detector.
+	// Never the secrets themselves.
+	Redactions map[string]int `json:"redactions,omitempty"`
+	Reason     string         `json:"reason,omitempty"`
 
 	InputTokens  int64 `json:"input_tokens,omitempty"`
 	OutputTokens int64 `json:"output_tokens,omitempty"`

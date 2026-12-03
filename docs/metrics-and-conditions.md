@@ -11,6 +11,7 @@ On `:9090/metrics`:
 |---|---|
 | `leash_gateway_requests_total` | `namespace`, `policy`, `kind` (`model` or `mcp`), `outcome` |
 | `leash_gateway_tokens_total` | `namespace`, `policy`, `provider`, `model`, `direction` (`input` or `output`) |
+| `leash_gateway_redactions_total` | `namespace`, `policy`, `detector` |
 
 `outcome` is one of `allowed`, `denied`, `budget_exhausted`, `rate_limited`,
 `approved`, `approval_denied` or `approval_error`.
@@ -30,7 +31,7 @@ The operator serves the standard controller-runtime metrics on `:8080/metrics`.
 | Condition | True means | Reasons |
 |---|---|---|
 | `Ready` | The policy is written to the network backend | `Enforced`, `Frozen`, `InvalidPolicy`, `BackendError`, `ScaleFailed` |
-| `Degraded` | Some rules can't be enforced, and fail closed: egress rules this backend can't express, or tool rules that don't compile | `UnsupportedRules`, `AllRulesEnforced` |
+| `Degraded` | Some rules can't be enforced, and fail closed: egress rules this backend can't express, tool rules that don't compile, or invalid redaction settings | `UnsupportedRules`, `AllRulesEnforced` |
 | `EgressWidened` | Other network policies also allow egress from these agents | `OtherPoliciesAllowEgress`, `NoOtherPolicies` |
 
 ## AgentIdentity conditions

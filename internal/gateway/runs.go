@@ -129,6 +129,10 @@ func (r *RunRecorder) Record(e audit.Event) {
 			m.InputTokens += e.InputTokens
 			m.OutputTokens += e.OutputTokens
 		}
+	case audit.ActionMCPRedact:
+		for _, n := range e.Redactions {
+			st.Redactions += int64(n)
+		}
 	case audit.ActionMCPCall:
 		tool := s.tool(e.Server, e.Tool)
 		switch e.Decision {
@@ -210,6 +214,7 @@ func MergeRunStatus(stored, delta leashv1alpha1.AgentRunStatus) leashv1alpha1.Ag
 	out.ModelCalls += delta.ModelCalls
 	out.ToolCalls += delta.ToolCalls
 	out.Denied += delta.Denied
+	out.Redactions += delta.Redactions
 	out.Approvals.Requested += delta.Approvals.Requested
 	out.Approvals.Approved += delta.Approvals.Approved
 	out.Approvals.Denied += delta.Approvals.Denied
@@ -391,6 +396,7 @@ func (k *KubeRunStore) Add(ctx context.Context, delta *leashv1alpha1.AgentRun) e
 			"modelCalls":   st.ModelCalls,
 			"toolCalls":    st.ToolCalls,
 			"denied":       st.Denied,
+			"redactions":   st.Redactions,
 			"approvals": map[string]int64{
 				"requested": st.Approvals.Requested, "approved": st.Approvals.Approved, "denied": st.Approvals.Denied,
 			},

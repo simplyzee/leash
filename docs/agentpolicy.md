@@ -54,6 +54,7 @@ spec:
 | `models.dailyTokenBudget` | Input plus output tokens per UTC day, shared by every pod the policy selects. |
 | `mcp.servers[]` | Per MCP server: `name`, and `allowTools`, `denyTools` and `requireApproval`, each accepting globs. `denyTools` wins, then `requireApproval`, then `allowTools`. |
 | `mcp.servers[].toolRules` | Deny a call, or hold it for approval, based on its arguments. See [Rules on tool arguments](tool-rules.md). |
+| `mcp.redaction` | Replace secrets in what MCP servers send back. On by default. See [Redact secrets](redaction.md). |
 | `mcp.approvalTimeout` | How long a held call waits for a human, from `30s` to `1h`. Default `5m`. |
 | `rateLimits` | Per-minute limits on model requests, model tokens and tool calls. See [Rate limits](rate-limits.md). |
 | `frozen` | The [kill switch](kill-switch.md). |

@@ -167,6 +167,10 @@ spec:
                 - Running
                 - Completed
                 type: string
+              redactions:
+                description: Redactions counts secrets removed from MCP results.
+                format: int64
+                type: integer
               startedAt:
                 format: date-time
                 type: string

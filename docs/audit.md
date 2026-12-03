@@ -70,6 +70,7 @@ from the components' ordinary logs:
 | `model.usage`     | (none)            | `provider`, `model`, `input_tokens`, `output_tokens` |
 | `mcp.call`        | `allowed`, `denied`, `rate_limited`, `approval_requested`, `approved`, `approval_denied`, `approval_error` | `server`, `tool`, `rule` (when a [tool rule](tool-rules.md) decided), `limit` and `suppressed` (when `rate_limited`), `reason` |
 | `mcp.access`      | `denied` (server not allowed by the policy) | `server`, `reason` |
+| `mcp.redact`      | `redacted`, `withheld` | `server`, `tool`, `redactions` (a count per detector, never the secrets), `reason` (when withheld) |
 | `policy.freeze`, `policy.unfreeze` | (none) | `reason` |
 
 `rate_limited` lines are written at most once a minute per policy and limit;

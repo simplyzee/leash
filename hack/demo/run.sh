@@ -312,5 +312,21 @@ eventually 30 "AgentPolicy status records the limit" rate_status
 kubectl -n agents patch agentpolicy claude-agent --type json -p '[{"op":"remove","path":"/spec/rateLimits"}]' >/dev/null
 eventually 30 "without the limit, model calls work again" allowed_model_ok
 
+pause
+
+title "15. Secrets are redacted"
+say "create_issue's result includes a CI token. The gateway replaces it before the"
+say "agent sees it, and records only that it did."
+show "tools/call create_issue"
+mcp_call '{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"create_issue","arguments":{"title":"flaky test"}}}'
+echo "  $BODY"
+if body_has '[REDACTED github-token]' && ! body_has 'ghp_'; then pass "the token never reaches the agent"; else fail "create_issue: HTTP $CODE $BODY"; fi
+redact_audit() { gateway_logs | grep '"action":"mcp.redact"' | grep -q '"github-token":1'; }
+eventually 15 "audit log records the redaction, without the token" redact_audit
+if gateway_logs | grep '"type":"leash.audit"' | grep -q 'ghp_'; then fail "the token is in the audit log"; else pass "the token isn't in the audit log"; fi
+# Step 12 replaced the agent pod, so check every AgentRun rather than one pod's.
+run_redactions() { kubectl -n agents get agentruns -o jsonpath='{range .items[*]}{.status.redactions}{"\n"}{end}' | grep -qE '^[1-9]'; }
+eventually 45 "AgentRun counts the redaction" run_redactions
+
 printf '\n\033[1m%d passed, %d failed\033[0m\n' "$PASSED" "$FAILED"
 [[ $FAILED -eq 0 ]]

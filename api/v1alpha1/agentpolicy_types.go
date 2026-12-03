@@ -112,6 +112,63 @@ type MCPPolicy struct {
 	// +optional
 	// +kubebuilder:validation:XValidation:rule="duration(self) >= duration('30s') && duration(self) <= duration('1h')",message="approvalTimeout must be between 30s and 1h"
 	ApprovalTimeout *metav1.Duration `json:"approvalTimeout,omitempty"`
+
+	// Redaction removes secrets from what MCP servers send back, before the
+	// agents see it. On by default, with the default detectors.
+	// +optional
+	Redaction *Redaction `json:"redaction,omitempty"`
+}
+
+// RedactionAction is what happens to an MCP result that contains a secret.
+// +kubebuilder:validation:Enum=Replace;Block
+type RedactionAction string
+
+const (
+	// RedactReplace replaces each secret with [REDACTED <detector>].
+	RedactReplace RedactionAction = "Replace"
+	// RedactBlock withholds the whole result and returns an error instead.
+	RedactBlock RedactionAction = "Block"
+)
+
+// Redaction configures secret redaction in MCP results.
+type Redaction struct {
+	// Enabled turns redaction on or off. Defaults to true.
+	// +optional
+	Enabled *bool `json:"enabled,omitempty"`
+
+	// Action is Replace (the default) or Block.
+	// +optional
+	Action RedactionAction `json:"action,omitempty"`
+
+	// Detectors are the built-in detectors to use, by name. "default" means
+	// every detector that's on by default. Defaults to ["default"].
+	// +optional
+	// +listType=set
+	// +kubebuilder:validation:MaxItems=32
+	Detectors []string `json:"detectors,omitempty"`
+
+	// Patterns are your own detectors: RE2 regular expressions.
+	// +optional
+	// +listType=map
+	// +listMapKey=name
+	// +kubebuilder:validation:MaxItems=32
+	Patterns []RedactionPattern `json:"patterns,omitempty"`
+}
+
+// RedactionPattern is a detector of your own.
+type RedactionPattern struct {
+	// Name appears in [REDACTED <name>], audit events and metrics.
+	// +required
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=63
+	// +kubebuilder:validation:Pattern=`^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`
+	Name string `json:"name"`
+
+	// Regex is an RE2 regular expression. Every match is a secret.
+	// +required
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=1024
+	Regex string `json:"regex"`
 }
 
 // MCPServerRule sets which tools of one MCP server the agents may call.

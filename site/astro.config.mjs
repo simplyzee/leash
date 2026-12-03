@@ -63,6 +63,7 @@ export default defineConfig({
           { slug: 'docs/rate-limits' },
           { slug: 'docs/mcp-and-approvals' },
           { slug: 'docs/tool-rules' },
+          { slug: 'docs/redaction' },
           { slug: 'docs/vault' },
           { slug: 'docs/audit' },
           { slug: 'docs/kubectl-leash' },

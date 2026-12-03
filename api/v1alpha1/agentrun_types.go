@@ -96,6 +96,10 @@ type AgentRunStatus struct {
 	// Denied counts every refused model or tool call, budget refusals included.
 	// +optional
 	Denied int64 `json:"denied,omitempty"`
+
+	// Redactions counts secrets removed from MCP results.
+	// +optional
+	Redactions int64 `json:"redactions,omitempty"`
 	// +optional
 	Approvals ApprovalCounts `json:"approvals,omitempty"`
 

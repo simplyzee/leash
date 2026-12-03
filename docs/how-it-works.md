@@ -24,6 +24,7 @@ network rules and Vault roles. The **gateway** checks every model and MCP call.
   forwards the call with the real provider key.
 - Filters MCP tool lists, refuses denied tools and holds the ones that need a
   human, as `ToolApproval`s.
+- Replaces secrets in what MCP servers send back, before the agent sees them.
 - Meters tokens, and writes AgentRuns, audit lines and Prometheus metrics.
 - Runs two replicas by default. Budgets and AgentRuns are shared through the API
   server, so any replica can serve any agent.

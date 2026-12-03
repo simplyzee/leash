@@ -298,6 +298,59 @@ spec:
                     - message: approvalTimeout must be between 30s and 1h
                       rule: duration(self) >= duration('30s') && duration(self) <=
                         duration('1h')
+                  redaction:
+                    description: |-
+                      Redaction removes secrets from what MCP servers send back, before the
+                      agents see it. On by default, with the default detectors.
+                    properties:
+                      action:
+                        description: Action is Replace (the default) or Block.
+                        enum:
+                        - Replace
+                        - Block
+                        type: string
+                      detectors:
+                        description: |-
+                          Detectors are the built-in detectors to use, by name. "default" means
+                          every detector that's on by default. Defaults to ["default"].
+                        items:
+                          type: string
+                        maxItems: 32
+                        type: array
+                        x-kubernetes-list-type: set
+                      enabled:
+                        description: Enabled turns redaction on or off. Defaults to
+                          true.
+                        type: boolean
+                      patterns:
+                        description: 'Patterns are your own detectors: RE2 regular
+                          expressions.'
+                        items:
+                          description: RedactionPattern is a detector of your own.
+                          properties:
+                            name:
+                              description: Name appears in [REDACTED <name>], audit
+                                events and metrics.
+                              maxLength: 63
+                              minLength: 1
+                              pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                              type: string
+                            regex:
+                              description: Regex is an RE2 regular expression. Every
+                                match is a secret.
+                              maxLength: 1024
+                              minLength: 1
+                              type: string
+                          required:
+                          - name
+                          - regex
+                          type: object
+                        maxItems: 32
+                        type: array
+                        x-kubernetes-list-map-keys:
+                        - name
+                        x-kubernetes-list-type: map
+                    type: object
                   servers:
                     description: |-
                       Servers the agents may use, named as in the gateway's MCP server registry.

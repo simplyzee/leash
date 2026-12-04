@@ -21,6 +21,9 @@ patches:
     - op: add
       path: /spec/template/spec/containers/0/args/-
       value: --vault-role=leash
+    - op: add
+      path: /spec/template/spec/containers/0/args/-
+      value: --vault-allowed-paths=secret/data/agents/
 - target:
     kind: Deployment
     name: leash-gateway

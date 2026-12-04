@@ -138,7 +138,8 @@ func newIdentityReconciler(t *testing.T, v VaultClient, objs ...client.Object) (
 		WithStatusSubresource(&leashv1alpha1.AgentIdentity{}, &leashv1alpha1.AgentPolicy{}).
 		WithIndex(&leashv1alpha1.AgentIdentity{}, PolicyRefIndex, IndexIdentityByPolicyRef).
 		Build()
-	return &AgentIdentityReconciler{Client: c, Scheme: scheme, Recorder: record.NewFakeRecorder(50), Vault: v}, c
+	return &AgentIdentityReconciler{Client: c, Scheme: scheme, Recorder: record.NewFakeRecorder(50), Vault: v,
+		VaultAllowedPaths: []string{"secret/data/agents/", "database/creds/", "aws/creds/"}}, c
 }
 
 func reconcileIdentity(t *testing.T, r *AgentIdentityReconciler, id *leashv1alpha1.AgentIdentity) {

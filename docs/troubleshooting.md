@@ -56,6 +56,7 @@ narrow its selector.
 | Symptom | Fix |
 |---|---|
 | `VaultNotConfigured` | Install with `vault.enabled=true` and `vault.address` |
+| `VaultPathsNotAllowed` | Set `vault.allowedPaths` so it covers the identity's `secretPaths`; the message lists what's allowed in its namespace |
 | `VaultError` mentioning permission denied | The operator's Vault policy is missing a path. See [Vault credentials](vault.md) |
 | `RevokeFailed` | The operator needs `sudo` on `sys/leases/revoke-prefix/<prefix>` |
 | `UnguardedPods` | Pods use the identity's ServiceAccount without the policy's guardrails. Give them their own ServiceAccount |

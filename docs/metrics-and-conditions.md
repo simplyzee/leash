@@ -42,7 +42,7 @@ The operator serves the standard controller-runtime metrics on `:8080/metrics`.
 
 | Condition | True means | Reasons |
 |---|---|---|
-| `Ready` | The Vault policy, role and entity are in place | `Active`, `Frozen`, `RevokeFailed`, `InvalidIdentity`, `ServiceAccountError`, `VaultNotConfigured`, `VaultError`, `PolicyNotFound` |
+| `Ready` | The Vault policy, role and entity are in place | `Active`, `Frozen`, `RevokeFailed`, `InvalidIdentity`, `ServiceAccountError`, `VaultNotConfigured`, `VaultPathsNotAllowed`, `VaultError`, `PolicyNotFound` |
 | `UnguardedPods` | Pods use this ServiceAccount without the AgentPolicy's guardrails | `UnguardedPods`, `AllPodsGuarded` |
 | `PodsWithoutIdentity` | Agent pods run as a different ServiceAccount | `PodsWithoutIdentity`, `AllAgentsUseIdentity` |
 

@@ -30,7 +30,7 @@ spec:
 |---|---|
 | `serviceAccountName` | The ServiceAccount the agent pods run as. |
 | `policyRef` | The AgentPolicy whose kill switch also freezes this identity. |
-| `vault.secretPaths` | Paths the agents may read. `*` and `+` globs are allowed; `sys/`, `auth/` and `identity/` are refused. |
+| `vault.secretPaths` | Paths the agents may read. `*` and `+` globs are allowed; `sys/`, `auth/` and `identity/` are refused, and each must be under the operator's [Vault allowlist](vault.md#which-paths-identities-may-grant). |
 | `vault.ttl` | Token lifetime, from `1m` to `24h`. Default `15m`. |
 | `vault.authMount` | The Kubernetes auth mount. Default `kubernetes`. |
 | `vault.revokeOnFreeze` | Lease prefixes to revoke on freeze. Each must be one of `secretPaths` or under one. |

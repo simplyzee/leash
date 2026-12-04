@@ -79,6 +79,10 @@ jobs:
           if grep -q '"/gateway"' /tmp/no-gateway.yaml; then echo "::error::gateway rendered while disabled"; exit 1; fi
           grep -q -- '--vault-addr=https://vault:8200' /tmp/vault.yaml
           grep -q 'name: creds' /tmp/vault.yaml
+          if grep -q -- '--vault-allowed-paths' /tmp/vault.yaml; then echo "::error::allowed paths rendered without any set"; exit 1; fi
+          helm template leash charts/leash -n leash-system --set vault.enabled=true --set vault.address=https://vault:8200 \
+            --set-json 'vault.allowedPaths=["secret/data/agents/{namespace}/","database/creds/{namespace}-"]' > /tmp/vault-paths.yaml
+          grep -qF -- '"--vault-allowed-paths=secret/data/agents/{namespace}/,database/creds/{namespace}-"' /tmp/vault-paths.yaml
           helm template leash charts/leash -n leash-system --set audit.grafanaDashboard.enabled=true \
             --set audit.grafanaDashboard.namespace=monitoring > /tmp/dashboard.yaml
           python3 - <<'PY'

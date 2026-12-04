@@ -60,11 +60,10 @@ vault write auth/kubernetes/role/leash \
 
 If your agents use a different auth mount, change `auth/kubernetes/` above to match.
 
-> **Trust boundary.** Leash can grant agents read access to any path except
-> `sys/`, `auth/` and `identity/`, and can disable any entity. With
-> `revokeOnFreeze`, it can also revoke leases under the prefixes you grant it. Treat whoever can
-> create `AgentIdentity` objects, and Leash itself, as Vault administrators for
-> those paths. Restrict `AgentIdentity` creation with RBAC.
+> **Trust boundary.** Leash's own Vault token can write policies, so Leash
+> itself is a Vault administrator in practice: protect its namespace and
+> ServiceAccount accordingly. What it grants *on behalf of* an `AgentIdentity`
+> is limited by the allowlist in step 3.
 
 ## 3. Start Leash with Vault
 
@@ -72,7 +71,24 @@ If your agents use a different auth mount, change `auth/kubernetes/` above to ma
 args:
 - --vault-addr=https://vault.vault.svc:8200
 - --vault-role=leash
+- --vault-allowed-paths=secret/data/agents/{namespace}/,database/creds/{namespace}-
 ```
+
+With the chart, set `vault.enabled`, `vault.address` and `vault.allowedPaths`.
+
+### Which paths identities may grant
+
+`--vault-allowed-paths` (`vault.allowedPaths` in the chart) lists the Vault
+paths an `AgentIdentity` may grant its agents. Each entry is a prefix ending in
+`/`, or an exact path, and `{namespace}` stands for the identity's namespace.
+Every `secretPaths` entry must be under one of them, so a team that can create
+`AgentIdentity` objects in its namespace can only grant its own secrets.
+
+**It's required.** With no allowlist, identities that ask for Vault report
+`VaultPathsNotAllowed` and get nothing, because anyone who can create an
+`AgentIdentity` could otherwise grant themselves any secret Leash's token can.
+If an identity's paths stop being allowed, Leash deletes the Vault policy and
+role it made for it, which also cuts off tokens already issued.
 
 TLS, namespaces and so on use the standard `VAULT_CACERT`, `VAULT_NAMESPACE`, etc.
 environment variables. For local development, `VAULT_TOKEN` skips the login.

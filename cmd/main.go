@@ -47,6 +47,7 @@ func main() {
 		vaultAuthMount       string
 		vaultRole            string
 		vaultTokenPath       string
+		vaultAllowedPaths    string
 		gatewayNamespace     string
 		gatewayLabel         string
 		gatewayPort          int
@@ -64,6 +65,8 @@ func main() {
 	flag.StringVar(&vaultAuthMount, "vault-auth-mount", "kubernetes", "Kubernetes auth mount Leash itself logs in with.")
 	flag.StringVar(&vaultRole, "vault-role", "leash", "Vault role Leash itself logs in as. Ignored when VAULT_TOKEN is set.")
 	flag.StringVar(&vaultTokenPath, "vault-token-path", vault.DefaultTokenPath, "ServiceAccount token Leash logs in to Vault with.")
+	flag.StringVar(&vaultAllowedPaths, "vault-allowed-paths", "",
+		"Comma-separated Vault paths AgentIdentities may grant: prefixes ending in / or exact paths, with {namespace} for the identity's namespace. Empty: AgentIdentities get no Vault access.")
 	flag.StringVar(&gatewayNamespace, "gateway-namespace", "leash-system",
 		"Namespace of the Leash gateway. Policies with spec.models or spec.mcp are allowed egress to it. Empty disables.")
 	flag.StringVar(&gatewayLabel, "gateway-label", "app.kubernetes.io/name=leash-gateway", "Label (key=value) selecting the gateway pods.")
@@ -166,12 +169,13 @@ func main() {
 	}
 
 	if err := (&controller.AgentIdentityReconciler{
-		Client:    mgr.GetClient(),
-		Scheme:    mgr.GetScheme(),
-		Recorder:  mgr.GetEventRecorderFor("leash"),
-		Vault:     vaultClient,
-		Audit:     auditSink,
-		APIReader: mgr.GetAPIReader(),
+		Client:            mgr.GetClient(),
+		Scheme:            mgr.GetScheme(),
+		Recorder:          mgr.GetEventRecorderFor("leash"),
+		Vault:             vaultClient,
+		VaultAllowedPaths: splitList(vaultAllowedPaths),
+		Audit:             auditSink,
+		APIReader:         mgr.GetAPIReader(),
 	}).SetupWithManager(ctx, mgr); err != nil {
 		setupLog.Error(err, "unable to create controller", "controller", "AgentIdentity")
 		os.Exit(1)
@@ -191,4 +195,14 @@ func main() {
 		setupLog.Error(err, "problem running manager")
 		os.Exit(1)
 	}
+}
+
+func splitList(s string) []string {
+	var out []string
+	for _, v := range strings.Split(s, ",") {
+		if v = strings.TrimSpace(v); v != "" {
+			out = append(out, v)
+		}
+	}
+	return out
 }

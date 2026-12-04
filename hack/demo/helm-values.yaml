@@ -7,6 +7,7 @@ vault:
   enabled: true
   address: http://vault.vault.svc.cluster.local:8200
   role: leash
+  allowedPaths: ["secret/data/agents/"]
 gateway:
   usageFlushInterval: 2s
   approvalPollInterval: 1s

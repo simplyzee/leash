@@ -55,6 +55,7 @@ const (
 	ReasonServiceAccountError = "ServiceAccountError"
 	ReasonVaultNotConfigured  = "VaultNotConfigured"
 	ReasonVaultError          = "VaultError"
+	ReasonVaultPathsRefused   = "VaultPathsNotAllowed"
 	ReasonPolicyNotFound      = "PolicyNotFound"
 	ReasonServiceAccountMade  = "ServiceAccountCreated"
 	ReasonVaultCleanupFailed  = "VaultCleanupFailed"
@@ -89,6 +90,36 @@ type AgentIdentityReconciler struct {
 	// Vault is nil when Leash runs without Vault; identities that ask for Vault
 	// then report VaultNotConfigured.
 	Vault VaultClient
+	// VaultAllowedPaths are the Vault paths AgentIdentities may grant, as
+	// prefixes ending in "/" or exact paths; "{namespace}" is the identity's
+	// namespace. Empty refuses every identity that asks for Vault: without it,
+	// anyone who can create an AgentIdentity could grant themselves any secret
+	// Leash's Vault token can.
+	VaultAllowedPaths []string
+}
+
+// VaultPathsAllowed checks an identity's secret paths against the operator's
+// allowlist.
+func VaultPathsAllowed(id *leashv1alpha1.AgentIdentity, allowed []string) error {
+	if len(allowed) == 0 {
+		return errors.New("Leash has no Vault path allowlist (vault.allowedPaths in the chart, --vault-allowed-paths), so it grants no Vault paths")
+	}
+	var errs []error
+	for _, p := range id.Spec.Vault.SecretPaths {
+		ok := false
+		for _, a := range allowed {
+			a = strings.ReplaceAll(a, "{namespace}", id.Namespace)
+			if p == a || (strings.HasSuffix(a, "/") && strings.HasPrefix(p, a)) {
+				ok = true
+				break
+			}
+		}
+		if !ok {
+			errs = append(errs, fmt.Errorf("vault.secretPaths %q is outside the paths Leash may grant in namespace %s (%s)",
+				p, id.Namespace, strings.ReplaceAll(strings.Join(allowed, ", "), "{namespace}", id.Namespace)))
+		}
+	}
+	return errors.Join(errs...)
 }
 
 // +kubebuilder:rbac:groups=leash.simplyzee.dev,resources=agentidentities,verbs=get;list;watch;update;patch
@@ -128,6 +159,8 @@ func ValidateIdentity(id *leashv1alpha1.AgentIdentity) error {
 				errs = append(errs, fmt.Errorf("vault.secretPaths[%d] %q: must be <mount>/<path> using letters, digits, _ - . / and the globs * +", i, p))
 			case strings.HasPrefix(p, "sys/"), strings.HasPrefix(p, "auth/"), strings.HasPrefix(p, "identity/"):
 				errs = append(errs, fmt.Errorf("vault.secretPaths[%d] %q: sys/, auth/ and identity/ paths are not allowed", i, p))
+			case hasDotSegment(p):
+				errs = append(errs, fmt.Errorf("vault.secretPaths[%d] %q: . and .. segments are not allowed", i, p))
 			}
 		}
 		for i, l := range v.RevokeOnFreeze {
@@ -191,6 +224,23 @@ func (r *AgentIdentityReconciler) Reconcile(ctx context.Context, req ctrl.Reques
 		setIdentityReady(id, leashv1alpha1.PhaseError, metav1.ConditionFalse, ReasonInvalidIdentity, err.Error())
 		r.Recorder.Event(id, corev1.EventTypeWarning, ReasonInvalidIdentity, err.Error())
 		return ctrl.Result{}, r.updateIdentityStatus(ctx, id, original)
+	}
+
+	if id.Spec.Vault != nil && r.Vault != nil {
+		if err := VaultPathsAllowed(id, r.VaultAllowedPaths); err != nil {
+			// Take back anything granted before, for example before the allowlist existed.
+			if controllerutil.ContainsFinalizer(id, IdentityFinalizer) {
+				if cerr := r.cleanupVault(ctx, id); cerr != nil {
+					r.Recorder.Event(id, corev1.EventTypeWarning, ReasonVaultCleanupFailed, cerr.Error())
+					return ctrl.Result{}, cerr
+				}
+				// Deleting the policy also cuts off tokens already issued.
+				id.Status.Vault = nil
+			}
+			setIdentityReady(id, leashv1alpha1.PhaseError, metav1.ConditionFalse, ReasonVaultPathsRefused, err.Error())
+			r.Recorder.Event(id, corev1.EventTypeWarning, ReasonVaultPathsRefused, err.Error())
+			return ctrl.Result{}, r.updateIdentityStatus(ctx, id, original)
+		}
 	}
 
 	// Vault objects outlive a failed reconcile, so the finalizer goes on first.
@@ -509,4 +559,13 @@ func (r *AgentIdentityReconciler) SetupWithManager(ctx context.Context, mgr ctrl
 			builder.WithPredicates(predicate.GenerationChangedPredicate{})).
 		Named("agentidentity").
 		Complete(r)
+}
+
+func hasDotSegment(p string) bool {
+	for _, seg := range strings.Split(p, "/") {
+		if seg == "." || seg == ".." {
+			return true
+		}
+	}
+	return false
 }

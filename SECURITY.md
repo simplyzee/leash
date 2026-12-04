@@ -28,6 +28,23 @@ to get them.
 | Latest 0.x minor | Yes |
 | Older releases | No |
 
+## Automated checks
+
+Every pull request, every push to main, and a weekly run go through:
+
+- **govulncheck**: known vulnerabilities in Go code Leash actually calls
+- **gosec** and **CodeQL**: static analysis for security bugs
+- **the race detector**: the full test suite under `go test -race`
+- **Trivy**: the container image, Go and npm dependencies, and the Helm chart and manifests
+
+Known vulnerabilities and high-severity findings fail the check. Every finding
+is listed in the repository's Security tab. OpenSSF Scorecard rates the
+project's supply-chain practices, and Dependabot proposes dependency updates
+weekly.
+
+These checks support a full security review, which is tracked in
+[#38](https://github.com/simplyzee/leash/issues/38). They don't replace it.
+
 ## In scope
 
 Anything that gets an agent past its guardrails, for example:

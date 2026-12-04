@@ -19,6 +19,7 @@ pass `extraArgs`.
 | `--vault-auth-mount` | `kubernetes` | The mount the operator logs in with |
 | `--vault-role` | `leash` | Ignored when `VAULT_TOKEN` is set |
 | `--vault-token-path` | the ServiceAccount token | |
+| `--vault-allowed-paths` | `""` | Comma-separated Vault paths AgentIdentities may grant: prefixes ending in `/` or exact paths, with `{namespace}`. Empty: no Vault access |
 | `--agentrun-retention` | `168h` | How long a Completed AgentRun is kept |
 | `--audit-log` | `true` | Kill-switch changes as JSON lines on stdout |
 | `--leader-elect` | `false` | |

@@ -60,6 +60,9 @@ spec:
             - --vault-addr={{ .Values.vault.address }}
             - --vault-auth-mount={{ .Values.vault.authMount }}
             - --vault-role={{ .Values.vault.role }}
+            {{- with .Values.vault.allowedPaths }}
+            - {{ printf "--vault-allowed-paths=%s" (join "," .) | quote }}
+            {{- end }}
             {{- end }}
             {{- with .Values.controller.extraArgs }}
             {{- toYaml . | nindent 12 }}

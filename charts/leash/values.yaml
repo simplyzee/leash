@@ -43,6 +43,12 @@ vault:
   authMount: kubernetes
   # -- Vault role Leash itself logs in as.
   role: leash
+  # -- Vault paths AgentIdentities may grant: prefixes ending in / or exact
+  # paths, with {namespace} for the identity's namespace. Required: with none,
+  # AgentIdentities get no Vault access, because anyone who can create one
+  # could otherwise grant themselves any secret Leash's Vault token can.
+  # For example ["secret/data/agents/{namespace}/", "database/creds/{namespace}-"]
+  allowedPaths: []
   # -- Extra environment, for example VAULT_CACERT or VAULT_NAMESPACE.
   extraEnv: []
   # -- Volumes and mounts, for example a CA bundle.

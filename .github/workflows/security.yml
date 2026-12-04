@@ -111,11 +111,14 @@ jobs:
           exit-code: '1'
 
       # The Helm chart and kustomize manifests: privileges, missing limits and
-      # the like.
+      # the like. hack/ holds demo and test fixtures, which nobody installs.
+      # Accepted findings, with reasons, are in .trivyignore.yaml.
       - name: Scan the chart and manifests
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: config
           scan-ref: .
+          skip-dirs: hack
+          trivyignores: .trivyignore.yaml
           severity: CRITICAL,HIGH
           exit-code: '1'

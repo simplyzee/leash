@@ -1,0 +1,12 @@
+# Findings accepted after review. Each one says why. Revisit these in the
+# security review (#38).
+misconfigurations:
+  - id: KSV-0056
+    paths:
+      - charts/leash/files/controller-role.yaml
+      - charts/leash/templates/controller-rbac.yaml
+      - config/rbac/role.yaml
+    statement: >-
+      The operator writes NetworkPolicies (and CiliumNetworkPolicies) in agent
+      namespaces from each AgentPolicy: enforcing egress is its job. It can't
+      touch services, endpoints or ingresses.

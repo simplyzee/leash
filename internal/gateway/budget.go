@@ -58,7 +58,7 @@ func (l Limits) costSpent(u leashv1alpha1.TokenUsage) bool {
 
 // finish fills in the fields worked out from the counts.
 func (l Limits) finish(u *leashv1alpha1.TokenUsage) {
-	u.TotalTokens = u.InputTokens + u.OutputTokens
+	u.TotalTokens = money.Sum(u.InputTokens, u.OutputTokens)
 	u.Cost = ""
 	if u.CostMicros > 0 {
 		u.Cost = money.FormatUSD(u.CostMicros)
@@ -150,9 +150,9 @@ func (b *Budget) entry(p *leashv1alpha1.AgentPolicy) *budgetEntry {
 
 func (e *budgetEntry) total() leashv1alpha1.TokenUsage {
 	u := e.shared
-	u.InputTokens += e.pending.InputTokens
-	u.OutputTokens += e.pending.OutputTokens
-	u.CostMicros += e.pending.CostMicros
+	u.InputTokens = money.Sum(u.InputTokens, e.pending.InputTokens)
+	u.OutputTokens = money.Sum(u.OutputTokens, e.pending.OutputTokens)
+	u.CostMicros = money.Sum(u.CostMicros, e.pending.CostMicros)
 	e.limits.finish(&u)
 	return u
 }
@@ -175,10 +175,10 @@ func (b *Budget) Add(p *leashv1alpha1.AgentPolicy, input, output, costMicros int
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	e := b.entry(p)
-	e.pending.InputTokens += input
-	e.pending.OutputTokens += output
-	e.pending.CostMicros += costMicros
-	e.pending.TotalTokens = e.pending.InputTokens + e.pending.OutputTokens
+	e.pending.InputTokens = money.Sum(e.pending.InputTokens, input)
+	e.pending.OutputTokens = money.Sum(e.pending.OutputTokens, output)
+	e.pending.CostMicros = money.Sum(e.pending.CostMicros, costMicros)
+	e.pending.TotalTokens = money.Sum(e.pending.InputTokens, e.pending.OutputTokens)
 }
 
 // Usage returns today's usage for a policy as this replica sees it.
@@ -220,9 +220,9 @@ func (b *Budget) Flush(ctx context.Context) error {
 		case err != nil:
 			errs = append(errs, err)
 			if e.pending.Day == j.delta.Day { // put it back for the next flush
-				e.pending.InputTokens += j.delta.InputTokens
-				e.pending.OutputTokens += j.delta.OutputTokens
-				e.pending.CostMicros += j.delta.CostMicros
+				e.pending.InputTokens = money.Sum(e.pending.InputTokens, j.delta.InputTokens)
+				e.pending.OutputTokens = money.Sum(e.pending.OutputTokens, j.delta.OutputTokens)
+				e.pending.CostMicros = money.Sum(e.pending.CostMicros, j.delta.CostMicros)
 				e.pending.TotalTokens = e.pending.InputTokens + e.pending.OutputTokens
 			}
 			if j.delta.TotalTokens == 0 && j.delta.CostMicros == 0 {
@@ -330,9 +330,9 @@ func MergeUsage(stored *leashv1alpha1.TokenUsage, delta leashv1alpha1.TokenUsage
 	default:
 		u = *stored
 	}
-	u.InputTokens += delta.InputTokens
-	u.OutputTokens += delta.OutputTokens
-	u.CostMicros += delta.CostMicros
+	u.InputTokens = money.Sum(u.InputTokens, delta.InputTokens)
+	u.OutputTokens = money.Sum(u.OutputTokens, delta.OutputTokens)
+	u.CostMicros = money.Sum(u.CostMicros, delta.CostMicros)
 	limits.finish(&u)
 	return u
 }

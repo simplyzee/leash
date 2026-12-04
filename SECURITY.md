@@ -36,6 +36,7 @@ Every pull request, every push to main, and a weekly run go through:
 - **gosec** and **CodeQL**: static analysis for security bugs
 - **the race detector**: the full test suite under `go test -race`
 - **Trivy**: the container image, Go and npm dependencies, and the Helm chart and manifests
+- **Fuzzing**: everything that parses what agents, providers and MCP servers send (JSON-RPC requests, usage and streamed responses, redaction, tool rules, the gateway config), checking properties such as "no secret survives redaction" and "the gateway reads a request the same way an MCP server does"
 
 Known vulnerabilities and high-severity findings fail the check. Every finding
 is listed in the repository's Security tab. OpenSSF Scorecard rates the

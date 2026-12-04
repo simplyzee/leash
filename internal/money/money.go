@@ -43,11 +43,30 @@ func FormatUSD(m Micros) string {
 	return fmt.Sprintf("%d.%02d", cents/100, cents%100)
 }
 
-// PerMillion is the cost of n tokens at price dollars per million tokens.
+// PerMillion is the cost of n tokens at price dollars per million tokens. It
+// is never negative, and stops at the largest int64 rather than overflowing.
 func PerMillion(n int64, price float64) Micros {
-	if n <= 0 || price <= 0 {
+	if n <= 0 || !(price > 0) {
 		return 0
 	}
 	// price $/MTok × n tok = price × n micro-dollars.
-	return int64(math.Round(price * float64(n)))
+	v := math.Round(price * float64(n))
+	if !(v < math.MaxInt64) { // also catches +Inf
+		return math.MaxInt64
+	}
+	return int64(v)
+}
+
+// Sum adds non-negative amounts, stopping at the largest int64 rather than
+// wrapping negative.
+func Sum(ns ...int64) int64 {
+	var sum int64
+	for _, n := range ns {
+		n = max(n, 0)
+		if n > math.MaxInt64-sum {
+			return math.MaxInt64
+		}
+		sum += n
+	}
+	return sum
 }

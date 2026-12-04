@@ -10,6 +10,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"regexp"
 	"slices"
 	"sort"
@@ -173,7 +174,8 @@ func (r *Redactor) String(s string, counts map[string]int) string {
 
 // Message scans one JSON-RPC message (or a batch), as an MCP server sent it.
 // It returns the message to pass on: unchanged if nothing was found.
-// Data that isn't JSON is scanned as text.
+// Several JSON values back to back are each scanned. Data that isn't JSON is
+// scanned as text.
 func (r *Redactor) Message(data []byte) ([]byte, Result) {
 	res := Result{Counts: map[string]int{}}
 	if r == nil {
@@ -183,57 +185,120 @@ func (r *Redactor) Message(data []byte) ([]byte, Result) {
 		res.Withheld = fmt.Sprintf("it was larger than %d MiB, too large to check for secrets", MaxMessage>>20)
 		return rpcError(nil, res.Withheld), res
 	}
-	trimmed := bytes.TrimSpace(data)
-	if len(trimmed) > 0 && trimmed[0] == '[' {
-		var batch []json.RawMessage
-		if json.Unmarshal(trimmed, &batch) == nil {
-			changed := false
-			for i, m := range batch {
-				out, sub := r.Message(m)
-				for k, v := range sub.Counts {
-					res.Counts[k] += v
-				}
-				if sub.Withheld != "" {
-					res.Withheld = sub.Withheld
-				}
-				if sub.Found() {
-					batch[i], changed = out, true
-				}
-			}
-			if !changed {
-				return data, res
-			}
-			return marshal(batch), res
-		}
-	}
-	var msg map[string]any
-	dec := json.NewDecoder(bytes.NewReader(trimmed))
-	dec.UseNumber()
-	if dec.Decode(&msg) != nil || msg == nil {
+	values, ok := splitJSON(data)
+	if !ok {
 		out := r.String(string(data), res.Counts)
 		return []byte(out), res
 	}
+	if len(values) == 1 {
+		return r.value(data, values[0], res)
+	}
+	// Scan every value, so nothing after the first slips through to a client
+	// that reads them all.
+	parts := make([][]byte, len(values))
+	changed := false
+	for i, v := range values {
+		out, sub := r.value(v, v, Result{Counts: map[string]int{}})
+		res.add(sub)
+		parts[i] = out
+		changed = changed || sub.Found()
+	}
+	if !changed {
+		return data, res
+	}
+	return bytes.Join(parts, []byte("\n")), res
+}
+
+// splitJSON returns the JSON values in data, or false if it isn't JSON.
+func splitJSON(data []byte) ([]json.RawMessage, bool) {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	var out []json.RawMessage
+	for {
+		var v json.RawMessage
+		err := dec.Decode(&v)
+		if err == io.EOF {
+			return out, len(out) > 0
+		}
+		if err != nil {
+			return nil, false
+		}
+		out = append(out, v)
+	}
+}
+
+func (res *Result) add(sub Result) {
+	for k, v := range sub.Counts {
+		res.Counts[k] += v
+	}
+	if sub.Withheld != "" {
+		res.Withheld = sub.Withheld
+	}
+}
+
+// value scans one JSON value: a batch, a message or anything else. data is
+// returned when nothing is found.
+func (r *Redactor) value(data []byte, v json.RawMessage, res Result) ([]byte, Result) {
+	switch v[0] {
+	case '[':
+		var batch []json.RawMessage
+		if json.Unmarshal(v, &batch) != nil {
+			break
+		}
+		changed := false
+		for i, m := range batch {
+			out, sub := r.Message(m)
+			res.add(sub)
+			if sub.Found() {
+				batch[i], changed = out, true
+			}
+		}
+		if !changed {
+			return data, res
+		}
+		return marshal(batch), res
+	case '{':
+		var msg map[string]any
+		dec := json.NewDecoder(bytes.NewReader(v))
+		dec.UseNumber()
+		if dec.Decode(&msg) != nil {
+			break
+		}
+		binary := false
+		for k, val := range msg {
+			if k == "jsonrpc" || k == "id" || k == "method" {
+				continue
+			}
+			msg[k] = r.walk(val, res.Counts, &binary)
+		}
+		r.keys(msg, res.Counts)
+		_, isResult := msg["result"]
+		if r.block && isResult && (res.Total() > 0 || binary) {
+			if res.Total() > 0 {
+				res.Withheld = "it contained a secret (" + res.names() + ")"
+			} else {
+				res.Withheld = "it contained binary content, which can't be checked for secrets"
+			}
+			res.Counts = map[string]int{}
+			return rpcError(msg["id"], res.Withheld), res
+		}
+		if res.Total() == 0 {
+			return data, res
+		}
+		return marshal(msg), res
+	}
+	// A string, number or literal on its own.
+	var x any
+	dec := json.NewDecoder(bytes.NewReader(v))
+	dec.UseNumber()
+	if dec.Decode(&x) != nil {
+		return []byte(r.String(string(data), res.Counts)), res
+	}
 	binary := false
-	for k, v := range msg {
-		if k == "jsonrpc" || k == "id" || k == "method" {
-			continue
-		}
-		msg[k] = r.walk(v, res.Counts, &binary)
-	}
-	_, isResult := msg["result"]
-	if r.block && isResult && (res.Total() > 0 || binary) {
-		if res.Total() > 0 {
-			res.Withheld = "it contained a secret (" + res.names() + ")"
-		} else {
-			res.Withheld = "it contained binary content, which can't be checked for secrets"
-		}
-		res.Counts = map[string]int{}
-		return rpcError(msg["id"], res.Withheld), res
-	}
+	x = r.walk(x, res.Counts, &binary)
 	if res.Total() == 0 {
 		return data, res
 	}
-	return marshal(msg), res
+	return marshal(x), res
 }
 
 func (r *Redactor) walk(v any, counts map[string]int, binary *bool) any {
@@ -255,9 +320,32 @@ func (r *Redactor) walk(v any, counts map[string]int, binary *bool) any {
 			}
 			t[k] = r.walk(val, counts, binary)
 		}
+		r.keys(t, counts)
 		return t
 	}
 	return v
+}
+
+// keys scans an object's keys, which can carry secrets as well as its values.
+func (r *Redactor) keys(m map[string]any, counts map[string]int) {
+	var found []string
+	for k := range m {
+		if r.String(k, map[string]int{}) != k {
+			found = append(found, k)
+		}
+	}
+	sort.Strings(found)
+	for _, k := range found {
+		nk := r.String(k, counts)
+		for n := 2; ; n++ { // keep both if two keys redact the same way
+			if _, taken := m[nk]; !taken {
+				break
+			}
+			nk = fmt.Sprintf("%s (%d)", r.String(k, map[string]int{}), n)
+		}
+		m[nk] = m[k]
+		delete(m, k)
+	}
 }
 
 func rpcError(id any, reason string) []byte {

@@ -63,8 +63,8 @@ func (p Price) Cost(u Usage) money.Micros {
 		cacheWrite = *p.CacheWrite
 	}
 	uncached := u.Input - u.CacheRead - u.CacheWrite
-	return money.PerMillion(uncached, p.Input) + money.PerMillion(u.CacheRead, cacheRead) +
-		money.PerMillion(u.CacheWrite, cacheWrite) + money.PerMillion(u.Output, p.Output)
+	return money.Sum(money.PerMillion(uncached, p.Input), money.PerMillion(u.CacheRead, cacheRead),
+		money.PerMillion(u.CacheWrite, cacheWrite), money.PerMillion(u.Output, p.Output))
 }
 
 // PriceFor returns the price for a model: an exact entry, or else the longest
@@ -160,9 +160,10 @@ func (u *Upstream) resolve(getenv func(string) string) error {
 		if _, err := path.Match(pat, ""); err != nil {
 			return fmt.Errorf("prices[%q]: %w", pat, err)
 		}
-		neg := p.Input < 0 || p.Output < 0 || (p.CacheRead != nil && *p.CacheRead < 0) || (p.CacheWrite != nil && *p.CacheWrite < 0)
-		if neg {
-			return fmt.Errorf("prices[%q]: prices can't be negative", pat)
+		for _, v := range []*float64{&p.Input, &p.Output, p.CacheRead, p.CacheWrite} {
+			if v != nil && !(*v >= 0 && *v < 1e9) { // also rejects NaN and infinity
+				return fmt.Errorf("prices[%q]: prices must be between 0 and 1,000,000,000 dollars per million tokens", pat)
+			}
 		}
 	}
 	if u.Auth != nil {

@@ -60,6 +60,9 @@ placeholders in docs and examples, so opt in by name.
   resources, `structuredContent`), errors, and requests and notifications the
   server sends. This covers plain JSON and streamed (`text/event-stream`)
   responses. A message is passed on byte for byte when nothing is found.
+- **Every string a client could decode:** values and object keys, after JSON
+  escapes are decoded, and every JSON value in a response, not just the first.
+  Anything that isn't JSON is scanned as text.
 - **Binary content** (images, audio, resource blobs) can't be scanned. It's
   passed on under `Replace`, and withheld under `Block`.
 - **Messages over 4 MiB** are withheld, whatever the action.

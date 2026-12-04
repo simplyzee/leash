@@ -40,7 +40,8 @@ Every pull request, every push to main, and a weekly run go through:
 Known vulnerabilities and high-severity findings fail the check. Every finding
 is listed in the repository's Security tab. OpenSSF Scorecard rates the
 project's supply-chain practices, and Dependabot proposes dependency updates
-weekly.
+weekly. Every GitHub Action is pinned to a commit SHA, and each workflow job
+gets only the token permissions it needs.
 
 These checks support a full security review, which is tracked in
 [#38](https://github.com/simplyzee/leash/issues/38). They don't replace it.

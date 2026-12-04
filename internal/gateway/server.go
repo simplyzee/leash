@@ -15,6 +15,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httputil"
+	"path"
 	"strconv"
 	"strings"
 	"time"
@@ -169,6 +170,17 @@ func (s *Server) serveModel(w http.ResponseWriter, r *http.Request, c *Caller, p
 	}
 	log := s.Log.WithValues("pod", c.Pod.String(), "policy", c.Policy.Name, "provider", provider)
 
+	// Only the inference APIs: the rest of a provider's API would use the
+	// shared key outside the model allowlist and budgets.
+	if !cleanPath(rest) || !up.EndpointAllowed(r.Method, rest) {
+		reason := fmt.Sprintf("%s %s is not an endpoint agents may use on provider %q", r.Method, rest, provider)
+		log.Info("model call refused", "reason", reason)
+		s.count(c, "model", "denied")
+		s.record(c, audit.Event{Action: audit.ActionModelCall, Decision: audit.Denied, Provider: provider, Reason: reason})
+		writeHTTPError(w, http.StatusForbidden, "permission_error", "Leash: "+reason)
+		return
+	}
+
 	var model string
 	if r.Method == http.MethodPost {
 		body, err := readBody(r)
@@ -181,7 +193,11 @@ func (s *Server) serveModel(w http.ResponseWriter, r *http.Request, c *Caller, p
 		}
 		_ = json.Unmarshal(body, &req)
 		model = req.Model
-		if ok, reason := ModelAllowed(c.Policy, model); !ok {
+		ok, reason := ModelAllowed(c.Policy, model)
+		if model == "" {
+			ok, reason = false, "the request names no model, so it can't be checked against the allowlist"
+		}
+		if !ok {
 			log.Info("model call refused", "model", model, "reason", reason)
 			s.count(c, "model", "denied")
 			s.record(c, audit.Event{Action: audit.ActionModelCall, Decision: audit.Denied, Provider: provider, Model: model, Reason: reason})
@@ -353,6 +369,15 @@ func (s *Server) serveMCP(w http.ResponseWriter, r *http.Request, c *Caller, ser
 		return
 	}
 
+	// Streamable HTTP uses POST for messages, GET for the event stream and
+	// DELETE to end a session. Only POST may carry JSON-RPC, which is checked.
+	if reason := mcpRequestProblem(r, rest); reason != "" {
+		log.Info("MCP request refused", "reason", reason)
+		s.count(c, "mcp", "denied")
+		s.record(c, audit.Event{Action: audit.ActionMCPAccess, Decision: audit.Denied, Server: server, Reason: reason})
+		writeRPCError(w, http.StatusBadRequest, nil, "Leash: "+reason)
+		return
+	}
 	filterList := false
 	var calls []string // tools/call names in this request, audited once it is let through
 	if r.Method == http.MethodPost {
@@ -591,4 +616,31 @@ func budgetReason(st BudgetState) string {
 		limit = *st.Limits.Tokens
 	}
 	return fmt.Sprintf("daily token budget exhausted (%d of %d tokens used)", st.Usage.TotalTokens, limit)
+}
+
+// cleanPath reports whether p has no empty, "." or ".." segments, so what the
+// gateway checks is the path the upstream serves. A trailing slash is fine.
+func cleanPath(p string) bool {
+	if p == "" || p == "/" {
+		return true
+	}
+	c := path.Clean(p)
+	return c == p || c+"/" == p
+}
+
+// mcpRequestProblem says why an MCP request can't be passed on, or "".
+func mcpRequestProblem(r *http.Request, rest string) string {
+	switch r.Method {
+	case http.MethodPost:
+	case http.MethodGet, http.MethodDelete:
+		if r.ContentLength > 0 || len(r.TransferEncoding) > 0 {
+			return r.Method + " requests to MCP servers can't have a body"
+		}
+	default:
+		return "MCP servers take POST, GET and DELETE, not " + r.Method
+	}
+	if !cleanPath(rest) {
+		return "the path has empty, . or .. segments"
+	}
+	return ""
 }

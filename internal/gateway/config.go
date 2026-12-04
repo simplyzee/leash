@@ -12,6 +12,7 @@ import (
 	"path"
 	"regexp"
 	"sort"
+	"strings"
 
 	"sigs.k8s.io/yaml"
 
@@ -38,9 +39,49 @@ type Upstream struct {
 	// name or glob. They're used for cost budgets and cost metrics. Leash
 	// ships none: set what you pay.
 	Prices map[string]Price `json:"prices,omitempty"`
+	// Endpoints, for model providers: the requests agents may send, as
+	// "METHOD /path", where the path may use * for one segment. Unset means
+	// DefaultEndpoints, the inference APIs. Everything else the provider's API
+	// offers (files, batches, fine-tuning, admin) is refused, because it
+	// would use the shared key outside the model allowlist and budgets.
+	Endpoints []string `json:"endpoints,omitempty"`
 
 	target    *url.URL
 	authValue string
+}
+
+var endpointMethodRE = regexp.MustCompile(`^[A-Z]+$`)
+
+// DefaultEndpoints are the provider requests agents may send when a provider
+// doesn't list its own: Anthropic's and OpenAI's inference APIs.
+var DefaultEndpoints = []string{
+	"POST /v1/messages",
+	"POST /v1/messages/count_tokens",
+	"POST /v1/chat/completions",
+	"POST /v1/completions",
+	"POST /v1/responses",
+	"POST /v1/embeddings",
+	"GET /v1/models",
+	"GET /v1/models/*",
+}
+
+// EndpointAllowed reports whether agents may send this request to a model
+// provider. p is the path after the provider's name.
+func (u *Upstream) EndpointAllowed(method, p string) bool {
+	endpoints := u.Endpoints
+	if endpoints == nil {
+		endpoints = DefaultEndpoints
+	}
+	for _, e := range endpoints {
+		m, pat, _ := strings.Cut(e, " ")
+		if m != method {
+			continue
+		}
+		if ok, _ := path.Match(pat, p); ok {
+			return true
+		}
+	}
+	return false
 }
 
 // Price is what a model costs, in US dollars per million tokens.
@@ -156,6 +197,13 @@ func (u *Upstream) resolve(getenv func(string) string) error {
 		return fmt.Errorf("url %q must be an absolute http(s) URL", u.URL)
 	}
 	u.target = t
+	for _, e := range u.Endpoints {
+		m, pat, ok := strings.Cut(e, " ")
+		_, err := path.Match(pat, "")
+		if !ok || err != nil || !endpointMethodRE.MatchString(m) || !strings.HasPrefix(pat, "/") {
+			return fmt.Errorf("endpoints: %q must be \"METHOD /path\", for example \"POST /v1/messages\"", e)
+		}
+	}
 	for pat, p := range u.Prices {
 		if _, err := path.Match(pat, ""); err != nil {
 			return fmt.Errorf("prices[%q]: %w", pat, err)

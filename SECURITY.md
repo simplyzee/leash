@@ -28,6 +28,11 @@ to get them.
 | Latest 0.x minor | Yes |
 | Older releases | No |
 
+## Security model
+
+[docs/security-model.md](docs/security-model.md) says what Leash protects
+against, what it trusts, its known limits, and what past reviews found.
+
 ## Automated checks
 
 Every pull request, every push to main, and a weekly run go through:

@@ -55,6 +55,7 @@ export default defineConfig({
           { slug: 'docs/agentpolicy' },
           { slug: 'docs/agentidentity' },
           { slug: 'docs/approvals-and-runs' },
+          { slug: 'docs/security-model' },
         ] },
         { label: 'Guides', items: [
           { slug: 'docs/egress' },

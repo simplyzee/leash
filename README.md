@@ -209,7 +209,7 @@ The backend is chosen once, at startup. If you install Cilium later, restart Lea
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for how to propose a change.
 
-Requirements: Go 1.24+, kubectl, a cluster (kind works; install Cilium for the full feature set, and Vault for `AgentIdentity`).
+Requirements: Go 1.26+, kubectl, a cluster (kind works; install Cilium for the full feature set, and Vault for `AgentIdentity`).
 
 ```sh
 make bootstrap     # first run: go mod tidy, generate deepcopy, CRDs and RBAC. Commit the result.

@@ -50,6 +50,8 @@ type ModelUsage struct {
 	Calls        int64  `json:"calls,omitempty"`
 	InputTokens  int64  `json:"inputTokens,omitempty"`
 	OutputTokens int64  `json:"outputTokens,omitempty"`
+	// CostMicros is this model's cost, in millionths of a US dollar.
+	CostMicros int64 `json:"costMicros,omitempty"`
 }
 
 // ToolUsage is one MCP tool's share of a run.

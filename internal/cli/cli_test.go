@@ -272,3 +272,22 @@ func TestFreezeScaleToZeroFlag(t *testing.T) {
 		t.Fatalf("unfreeze has no --scale-to-zero: %v", err)
 	}
 }
+
+func TestTokensWithCost(t *testing.T) {
+	budget := int64(2_000_000)
+	p := &leashv1alpha1.AgentPolicy{Spec: leashv1alpha1.AgentPolicySpec{
+		Models: &leashv1alpha1.ModelPolicy{DailyTokenBudget: &budget, DailyCostBudget: "25"},
+	}}
+	p.Status.Usage = &leashv1alpha1.TokenUsage{Day: "2026-12-04", TotalTokens: 500_000, CostMicros: 18_424_000}
+	if got, want := tokens(p, "2026-12-04"), "500k / 2M (25%), $18.42 / $25.00 (73%)"; got != want {
+		t.Errorf("with budgets: %q, want %q", got, want)
+	}
+	// Spend shows without a cost budget, and yesterday's counts don't.
+	p.Spec.Models = &leashv1alpha1.ModelPolicy{}
+	if got, want := tokens(p, "2026-12-04"), "500k, $18.42"; got != want {
+		t.Errorf("spend only: %q, want %q", got, want)
+	}
+	if got, want := tokens(p, "2026-12-05"), "0"; got != want {
+		t.Errorf("new day: %q, want %q", got, want)
+	}
+}

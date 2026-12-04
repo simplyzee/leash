@@ -27,6 +27,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	leashv1alpha1 "github.com/simplyzee/leash/api/v1alpha1"
+	"github.com/simplyzee/leash/internal/money"
 )
 
 // Version is set at build time.
@@ -195,19 +196,26 @@ func (env *Env) status(ctx context.Context, args []string) error {
 	return w.Flush()
 }
 
+// tokens shows today's tokens, and spend when there is any or a cost budget:
+// "1.2M / 2M (60%), $18.42 / $25.00 (74%)".
 func tokens(p *leashv1alpha1.AgentPolicy, today string) string {
-	var used int64
+	var used, spent int64
 	if u := p.Status.Usage; u != nil && u.Day == today {
-		used = u.TotalTokens
+		used, spent = u.TotalTokens, u.CostMicros
 	}
 	if p.Spec.Models == nil {
 		return "-"
 	}
+	out := human(used)
 	if b := p.Spec.Models.DailyTokenBudget; b != nil && *b > 0 {
-		pct := used * 100 / *b
-		return fmt.Sprintf("%s / %s (%d%%)", human(used), human(*b), pct)
+		out = fmt.Sprintf("%s / %s (%d%%)", human(used), human(*b), used*100 / *b)
 	}
-	return human(used)
+	if c, err := money.ParseUSD(p.Spec.Models.DailyCostBudget); err == nil && c > 0 {
+		out += fmt.Sprintf(", $%s / $%s (%d%%)", money.FormatUSD(spent), money.FormatUSD(c), spent*100/c)
+	} else if spent > 0 {
+		out += ", $" + money.FormatUSD(spent)
+	}
+	return out
 }
 
 func (env *Env) notes(p *leashv1alpha1.AgentPolicy) string {
@@ -276,7 +284,7 @@ func (env *Env) runs(ctx context.Context, args []string) error {
 		if d := st.LastDenial; d != nil {
 			denial = truncate(strings.TrimSpace(d.Target+": "+d.Reason), 60)
 		}
-		row := []string{r.Spec.Pod, r.Spec.Policy, dash(st.Phase), human(st.Tokens.Total),
+		row := []string{r.Spec.Pod, r.Spec.Policy, dash(st.Phase), runTokens(st),
 			strconv.FormatInt(st.ModelCalls, 10), strconv.FormatInt(st.ToolCalls, 10), strconv.FormatInt(st.Denied, 10),
 			fmt.Sprintf("%d/%d", st.Approvals.Approved, st.Approvals.Requested), ago(now, st.LastActivity), denial}
 		if env.All {
@@ -618,4 +626,11 @@ func sortByNamespaceName[T any](items []T, key func(T) (string, string)) {
 func IsUsage(err error) bool {
 	var u *UsageError
 	return errors.As(err, &u)
+}
+
+func runTokens(st leashv1alpha1.AgentRunStatus) string {
+	if st.CostMicros > 0 {
+		return human(st.Tokens.Total) + ", $" + money.FormatUSD(st.CostMicros)
+	}
+	return human(st.Tokens.Total)
 }

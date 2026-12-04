@@ -12,6 +12,7 @@ On `:9090/metrics`:
 | `leash_gateway_requests_total` | `namespace`, `policy`, `kind` (`model` or `mcp`), `outcome` |
 | `leash_gateway_tokens_total` | `namespace`, `policy`, `provider`, `model`, `direction` (`input` or `output`) |
 | `leash_gateway_redactions_total` | `namespace`, `policy`, `detector` |
+| `leash_gateway_cost_usd_total` | `namespace`, `policy`, `provider`, `model`; US dollars, for models with a [price](models-and-budgets.md#prices) |
 
 `outcome` is one of `allowed`, `denied`, `budget_exhausted`, `rate_limited`,
 `approved`, `approval_denied` or `approval_error`.
@@ -19,6 +20,9 @@ On `:9090/metrics`:
 ```promql
 # Tokens per policy over the last day
 sum by (namespace, policy) (increase(leash_gateway_tokens_total[1d]))
+
+# Spend per model over the last day, in dollars
+sum by (model) (increase(leash_gateway_cost_usd_total[1d]))
 
 # Refusals per minute
 sum by (policy, outcome) (rate(leash_gateway_requests_total{outcome!~"allowed|approved"}[5m])) * 60

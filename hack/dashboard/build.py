@@ -67,6 +67,15 @@ panel("logs", "Kill switch", 12, 20, 12, 10,
       LOKI, options=logopts, description="Freezes and unfreezes, from the operator.")
 panel("logs", "Audit trail", 0, 30, 24, 12, [loki(f'{AUDIT} | action!="model.usage" | line_format `{fmt}`')], LOKI, options=logopts,
       description="Every decision the gateway and operator made. Open a line for all its fields.")
+panel("timeseries", "Spend by model", 0, 42, 12, 8,
+      [prom(f'sum by (model) (increase(leash_gateway_cost_usd_total{{{SEL}}}[1h]))', "{{model}}")],
+      PROM, fieldConfig=ts("currencyUSD"), options=legend,
+      description="Dollars per hour, for models with a price in the gateway config.")
+panel("bargauge", "Spend by policy", 12, 42, 12, 8,
+      [prom(f'sort_desc(sum by (namespace, policy) (increase(leash_gateway_cost_usd_total{{{SEL}}}[$__range])))', "{{namespace}}/{{policy}}", instant=True)],
+      PROM, options={"orientation": "horizontal", "displayMode": "gradient", "reduceOptions": {"calcs": ["lastNotNull"]}},
+      fieldConfig={"defaults": {"unit": "currencyUSD"}, "overrides": []},
+      description="Dollars spent in the selected time range, for models with a price in the gateway config.")
 
 def dsvar(name, label, typ):
     return {"name": name, "label": label, "type": "datasource", "query": typ, "current": {}, "hide": 0}

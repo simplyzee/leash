@@ -80,6 +80,9 @@ providers:
     auth:
       header: x-api-key
       valueFromEnv: ANTHROPIC_API_KEY
+    # Optional: USD per million tokens, for cost budgets and cost metrics.
+    prices:
+      "claude-sonnet-*": {input: 3, output: 15, cacheRead: 0.3, cacheWrite: 3.75}
   openai:
     url: https://api.openai.com
     auth:
@@ -90,6 +93,8 @@ mcpServers:
   github:
     url: http://github-mcp.mcp.svc:8080/mcp
 ```
+
+`prices` are covered in [Models and budgets](models-and-budgets.md#prices).
 
 Credentials, and the optional Slack webhook, come from the
 `leash-gateway-credentials` Secret in `leash-system`:
@@ -224,6 +229,7 @@ On `:9090/metrics`:
   `model` or `mcp`, and `outcome` is `allowed`, `denied`, `budget_exhausted`,
   `approved`, `approval_denied` or `approval_error`
 - `leash_gateway_tokens_total{namespace,policy,provider,model,direction}`
+- `leash_gateway_cost_usd_total{namespace,policy,provider,model}`, for priced models
 
 ## Running several replicas
 

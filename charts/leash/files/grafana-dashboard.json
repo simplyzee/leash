@@ -602,6 +602,97 @@
         "enableLogDetails": true
       },
       "description": "Every decision the gateway and operator made. Open a line for all its fields."
+    },
+    {
+      "id": 13,
+      "type": "timeseries",
+      "title": "Spend by model",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prometheus}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 42,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prometheus}"
+          },
+          "expr": "sum by (model) (increase(leash_gateway_cost_usd_total{namespace=~\"$namespace\", policy=~\"$policy\"}[1h]))",
+          "legendFormat": "{{model}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "custom": {
+            "fillOpacity": 10,
+            "lineWidth": 2
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "description": "Dollars per hour, for models with a price in the gateway config."
+    },
+    {
+      "id": 14,
+      "type": "bargauge",
+      "title": "Spend by policy",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prometheus}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 42,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prometheus}"
+          },
+          "expr": "sort_desc(sum by (namespace, policy) (increase(leash_gateway_cost_usd_total{namespace=~\"$namespace\", policy=~\"$policy\"}[$__range])))",
+          "legendFormat": "{{namespace}}/{{policy}}",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD"
+        },
+        "overrides": []
+      },
+      "description": "Dollars spent in the selected time range, for models with a price in the gateway config."
     }
   ],
   "annotations": {

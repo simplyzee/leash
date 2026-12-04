@@ -29,12 +29,14 @@ status:
   startedAt: "2026-11-28T09:02:11Z"
   lastActivity: "2026-11-28T11:40:52Z"
   tokens: {input: 41020, output: 7190, total: 48210}
+  costMicros: 230910         # for priced models; cost is the same in dollars
+  cost: "0.23"
   modelCalls: 37
   toolCalls: 12
   denied: 2                  # every refused call: off-policy model or tool, spent budget, denied approval
   approvals: {requested: 1, approved: 1}
   models:                    # most tokens first, at most 20
-  - {name: claude-sonnet-4-5, calls: 37, inputTokens: 41020, outputTokens: 7190}
+  - {name: claude-sonnet-4-5, calls: 37, inputTokens: 41020, outputTokens: 7190, costMicros: 230910}
   tools:                     # most calls first, at most 50
   - {server: github, name: get_issue, calls: 9}
   - {server: github, name: delete_repo, denied: 1}
@@ -67,7 +69,7 @@ from the components' ordinary logs:
 | `action`          | `decision` values | Extra fields |
 |-------------------|-------------------|--------------|
 | `model.call`      | `allowed`, `denied`, `budget_exhausted`, `rate_limited` | `provider`, `model`, `limit` and `suppressed` (when `rate_limited`), `reason` |
-| `model.usage`     | (none)            | `provider`, `model`, `input_tokens`, `output_tokens` |
+| `model.usage`     | (none)            | `provider`, `model`, `input_tokens`, `output_tokens`, `cost_micros` (millionths of a dollar, for priced models) |
 | `mcp.call`        | `allowed`, `denied`, `rate_limited`, `approval_requested`, `approved`, `approval_denied`, `approval_error` | `server`, `tool`, `rule` (when a [tool rule](tool-rules.md) decided), `limit` and `suppressed` (when `rate_limited`), `reason` |
 | `mcp.access`      | `denied` (server not allowed by the policy) | `server`, `reason` |
 | `mcp.redact`      | `redacted`, `withheld` | `server`, `tool`, `redactions` (a count per detector, never the secrets), `reason` (when withheld) |

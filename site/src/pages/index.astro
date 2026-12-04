@@ -283,7 +283,7 @@ const audit = [
         <div class="cards-3">
           {[
             ['Reach', 'Open egress by default. One injected prompt and your data is on its way out.', 'Only the hosts you list. Everything else is dropped at the pod, DNS included.'],
-            ['Spend', 'A provider key in an env var and no ceiling. A loop runs all night.', 'The gateway holds the keys, allows only your models and stops at the daily token budget.'],
+            ['Spend', 'A provider key in an env var and no ceiling. A loop runs all night.', 'The gateway holds the keys, allows only your models and stops at the daily token or dollar budget.'],
             ['Actions', 'MCP tools can merge, delete and deploy. Nobody is asked.', 'Allow, deny or hold every tool. Held calls wait for Approve in Slack or kubectl.'],
           ].map(([h, before, after], i) => (
             <div class="vs" data-reveal style={`--d:${i * 0.08}s`}>

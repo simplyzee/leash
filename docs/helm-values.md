@@ -59,7 +59,7 @@ helm install leash leash/leash -n leash-system --create-namespace \
 | `gateway.usageFlushInterval` | `15s` | How often tokens are written to policy status |
 | `gateway.approvalPollInterval` | `2s` | How often a held call checks its ToolApproval |
 | `gateway.logLevel` | `info` | |
-| `gateway.config.providers` | Anthropic and OpenAI | See [Configuring providers](gateway.md#configuring-providers-and-mcp-servers) |
+| `gateway.config.providers` | Anthropic and OpenAI, no prices | See [Configuring providers](gateway.md#configuring-providers-and-mcp-servers); `prices` per provider for [cost budgets](models-and-budgets.md#prices) |
 | `gateway.config.mcpServers` | `{}` | |
 | `gateway.credentials.existingSecret` | `""` | Recommended: a Secret with provider keys and Slack settings |
 | `gateway.credentials.values` | `{}` | Or let the chart make the Secret |

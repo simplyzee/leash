@@ -35,7 +35,7 @@ jobs:
       run:
         working-directory: site
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           # Full history, for each page's "Last updated" date.
           fetch-depth: 0

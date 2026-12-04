@@ -122,15 +122,15 @@ func (r *RunRecorder) Record(e audit.Event) {
 			}
 		}
 	case audit.ActionModelUsage:
-		st.Tokens.Input += e.InputTokens
-		st.Tokens.Output += e.OutputTokens
-		st.Tokens.Total += e.InputTokens + e.OutputTokens
-		st.CostMicros += e.CostMicros
+		st.Tokens.Input = money.Sum(st.Tokens.Input, e.InputTokens)
+		st.Tokens.Output = money.Sum(st.Tokens.Output, e.OutputTokens)
+		st.Tokens.Total = money.Sum(st.Tokens.Total, e.InputTokens, e.OutputTokens)
+		st.CostMicros = money.Sum(st.CostMicros, e.CostMicros)
 		if e.Model != "" {
 			m := s.model(e.Model)
-			m.InputTokens += e.InputTokens
-			m.OutputTokens += e.OutputTokens
-			m.CostMicros += e.CostMicros
+			m.InputTokens = money.Sum(m.InputTokens, e.InputTokens)
+			m.OutputTokens = money.Sum(m.OutputTokens, e.OutputTokens)
+			m.CostMicros = money.Sum(m.CostMicros, e.CostMicros)
 		}
 	case audit.ActionMCPRedact:
 		for _, n := range e.Redactions {
@@ -211,10 +211,10 @@ func MergeRunStatus(stored, delta leashv1alpha1.AgentRunStatus) leashv1alpha1.Ag
 	if d := delta.LastDenial; d != nil && (out.LastDenial == nil || !d.Time.Before(&out.LastDenial.Time)) {
 		out.LastDenial = d.DeepCopy()
 	}
-	out.Tokens.Input += delta.Tokens.Input
-	out.Tokens.Output += delta.Tokens.Output
-	out.Tokens.Total += delta.Tokens.Total
-	out.CostMicros += delta.CostMicros
+	out.Tokens.Input = money.Sum(out.Tokens.Input, delta.Tokens.Input)
+	out.Tokens.Output = money.Sum(out.Tokens.Output, delta.Tokens.Output)
+	out.Tokens.Total = money.Sum(out.Tokens.Total, delta.Tokens.Total)
+	out.CostMicros = money.Sum(out.CostMicros, delta.CostMicros)
 	out.Cost = ""
 	if out.CostMicros > 0 {
 		out.Cost = money.FormatUSD(out.CostMicros)
@@ -236,9 +236,9 @@ func MergeRunStatus(stored, delta leashv1alpha1.AgentRunStatus) leashv1alpha1.Ag
 				models[m.Name] = cur
 			}
 			cur.Calls += m.Calls
-			cur.InputTokens += m.InputTokens
-			cur.OutputTokens += m.OutputTokens
-			cur.CostMicros += m.CostMicros
+			cur.InputTokens = money.Sum(cur.InputTokens, m.InputTokens)
+			cur.OutputTokens = money.Sum(cur.OutputTokens, m.OutputTokens)
+			cur.CostMicros = money.Sum(cur.CostMicros, m.CostMicros)
 		}
 	}
 	out.Models = nil

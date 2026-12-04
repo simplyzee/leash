@@ -82,6 +82,42 @@ jobs:
       # The gateway is heavily concurrent: budgets, rate limits, peer sync.
       - run: go test -race -count=1 ./...
 
+  fuzz:
+    name: Fuzz ${{ matrix.target }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {package: ./internal/gateway, target: FuzzParseRPC}
+          - {package: ./internal/gateway, target: FuzzUsageFromJSON}
+          - {package: ./internal/gateway, target: FuzzMeteredBody}
+          - {package: ./internal/gateway, target: FuzzParseConfig}
+          - {package: ./internal/redact, target: FuzzMessage}
+          - {package: ./internal/redact, target: FuzzString}
+          - {package: ./internal/toolrules, target: FuzzMatch}
+          - {package: ./internal/money, target: FuzzParseUSD}
+          - {package: ./internal/money, target: FuzzPerMillionAndSum}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      # Everything that parses what agents, providers and MCP servers send.
+      # 30 seconds a target on pull requests, 10 minutes in the weekly run.
+      - name: Fuzz
+        env:
+          FUZZTIME: ${{ github.event_name == 'schedule' && '10m' || '30s' }}
+        run: go test ${{ matrix.package }} -run='^$' -fuzz='^${{ matrix.target }}$' -fuzztime="$FUZZTIME"
+      # A failing input lands in testdata/fuzz. Commit it next to the test to
+      # keep it as a regression case.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: fuzz-${{ matrix.target }}
+          path: '**/testdata/fuzz/**'
+          if-no-files-found: ignore
+
   trivy:
     name: Image, dependency and manifest scan (Trivy)
     runs-on: ubuntu-latest

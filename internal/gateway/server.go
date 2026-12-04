@@ -372,8 +372,10 @@ func (s *Server) serveMCP(w http.ResponseWriter, r *http.Request, c *Caller, ser
 				filterList = !batch
 			case "tools/call":
 				var params toolCallParams
-				_ = json.Unmarshal(m.Params, &params)
-				decision, reason, rule := ToolCallDecision(c.Policy, server, params.Name, params.Arguments)
+				decision, reason, rule := Deny, "the tool call's params couldn't be read", ""
+				if err := json.Unmarshal(m.Params, &params); err == nil {
+					decision, reason, rule = ToolCallDecision(c.Policy, server, params.Name, params.Arguments)
+				}
 				if decision == NeedsApproval && batch {
 					decision, reason = Deny, "batched tool calls that need approval are not supported"
 				}
@@ -463,6 +465,9 @@ func (s *Server) serveMCP(w http.ResponseWriter, r *http.Request, c *Caller, ser
 }
 
 func parseRPC(body []byte) (msgs []rpcMessage, batch bool, err error) {
+	if err := checkKeys(body); err != nil {
+		return nil, false, err
+	}
 	trimmed := bytes.TrimSpace(body)
 	if len(trimmed) > 0 && trimmed[0] == '[' {
 		err = json.Unmarshal(trimmed, &msgs)

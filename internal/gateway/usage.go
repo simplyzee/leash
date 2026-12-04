@@ -9,6 +9,8 @@ import (
 	"encoding/json"
 	"io"
 	"sync"
+
+	"github.com/simplyzee/leash/internal/money"
 )
 
 const (
@@ -38,14 +40,19 @@ type rawUsage struct {
 	} `json:"prompt_tokens_details"`
 }
 
+// usage adds up the counts. They come from the upstream's response, so they're
+// not trusted: negative counts read as 0 (they'd refund the budget) and sums
+// stop at the largest int64 rather than wrapping negative.
 func (u rawUsage) usage() Usage {
+	cacheWrite := nonNeg(u.CacheCreationInputTokens)
+	cacheRead := nonNeg(u.CacheReadInputTokens)
 	return Usage{
-		Input:  u.InputTokens + u.CacheCreationInputTokens + u.CacheReadInputTokens + u.PromptTokens,
-		Output: u.OutputTokens + u.CompletionTokens,
+		Input:  money.Sum(u.InputTokens, cacheWrite, cacheRead, u.PromptTokens),
+		Output: money.Sum(u.OutputTokens, u.CompletionTokens),
 		// OpenAI counts cached tokens inside prompt_tokens; Anthropic counts
 		// them separately from input_tokens.
-		CacheRead:  u.CacheReadInputTokens + u.cachedPrompt(),
-		CacheWrite: u.CacheCreationInputTokens,
+		CacheRead:  money.Sum(cacheRead, u.cachedPrompt()),
+		CacheWrite: cacheWrite,
 	}
 }
 
@@ -53,8 +60,10 @@ func (u rawUsage) cachedPrompt() int64 {
 	if u.PromptTokensDetails == nil {
 		return 0
 	}
-	return min(u.PromptTokensDetails.CachedTokens, u.PromptTokens)
+	return min(nonNeg(u.PromptTokensDetails.CachedTokens), nonNeg(u.PromptTokens))
 }
+
+func nonNeg(n int64) int64 { return max(n, 0) }
 
 type usageEnvelope struct {
 	Usage   *rawUsage `json:"usage"`

@@ -96,6 +96,33 @@ mcpServers:
 
 `prices` are covered in [Models and budgets](models-and-budgets.md#prices).
 
+### Provider endpoints
+
+Agents can use a provider's inference APIs, and nothing else of its API: the
+gateway's key is shared, so files, batches, fine-tuning and admin endpoints
+would sidestep the model allowlist and budgets. By default that's:
+
+```text
+POST /v1/messages              POST /v1/chat/completions   POST /v1/embeddings
+POST /v1/messages/count_tokens POST /v1/completions        GET  /v1/models
+POST /v1/responses                                         GET  /v1/models/*
+```
+
+Anything else is refused with `403`, and so is a `POST` that names no model.
+For other APIs (Azure OpenAI deployments, say), list the requests per
+provider, as `METHOD /path` with `*` for one path segment. A list replaces
+the defaults:
+
+```yaml
+providers:
+  azure:
+    url: https://acme.openai.azure.com
+    endpoints: ["POST /openai/deployments/*/chat/completions"]
+```
+
+MCP servers take `POST`, `GET` and `DELETE` (Streamable HTTP); `GET` and
+`DELETE` can't carry a body.
+
 Credentials, and the optional Slack webhook, come from the
 `leash-gateway-credentials` Secret in `leash-system`:
 

@@ -47,7 +47,7 @@ The full reasoning is in [The gateway](gateway.md#why-a-central-gateway-not-a-si
 
 Close, not exact. A call in flight when the budget runs out still finishes, and
 replicas share counts every 15 seconds. See
-[Models and token budgets](models-and-budgets.md).
+[Models and budgets](models-and-budgets.md).
 
 ### Is it ready for production?
 

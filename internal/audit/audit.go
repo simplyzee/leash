@@ -79,6 +79,9 @@ type Event struct {
 
 	InputTokens  int64 `json:"input_tokens,omitempty"`
 	OutputTokens int64 `json:"output_tokens,omitempty"`
+	// CostMicros is what a model call cost, in millionths of a US dollar,
+	// when the gateway has a price for the model.
+	CostMicros int64 `json:"cost_micros,omitempty"`
 }
 
 // Sink receives audit events.

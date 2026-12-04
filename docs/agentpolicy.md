@@ -52,6 +52,7 @@ spec:
 | `egress.dns` | Which DNS server the pods may use, by `namespace` and `matchLabels`. |
 | `models.allow` | Model names the agents may call. `*` globs are allowed. |
 | `models.dailyTokenBudget` | Input plus output tokens per UTC day, shared by every pod the policy selects. |
+| `models.dailyCostBudget` | US dollars per UTC day, as a string such as `"25.00"`, priced from the gateway's [prices](models-and-budgets.md#prices). Unpriced models are refused while it's set. |
 | `mcp.servers[]` | Per MCP server: `name`, and `allowTools`, `denyTools` and `requireApproval`, each accepting globs. `denyTools` wins, then `requireApproval`, then `allowTools`. |
 | `mcp.servers[].toolRules` | Deny a call, or hold it for approval, based on its arguments. See [Rules on tool arguments](tool-rules.md). |
 | `mcp.redaction` | Replace secrets in what MCP servers send back. On by default. See [Redact secrets](redaction.md). |
@@ -67,7 +68,7 @@ spec:
 | `phase` | `Enforced`, `Frozen` or `Error`. |
 | `backend` | `cilium` or `kubernetes`. |
 | `networkPolicy` | The name of the policy Leash generated. |
-| `usage` | Today's tokens (`day`, `inputTokens`, `outputTokens`, `totalTokens`) and whether the budget is `exhausted`. |
+| `usage` | Today's tokens (`day`, `inputTokens`, `outputTokens`, `totalTokens`), spend (`costMicros`, and `cost` in dollars) and whether a budget is `exhausted`. |
 | `rateLimited` | The last rate limit reached, and when. |
 | `scaledDown` | Workloads the kill switch scaled to zero, with the replicas to restore. |
 | `frozenAt` | When the kill switch was last engaged. |

@@ -20,7 +20,7 @@ network rules and Vault roles. The **gateway** checks every model and MCP call.
 ## The gateway
 
 - Identifies the caller by its pod IP and the one AgentPolicy that selects it.
-- Checks the model against the allowlist and the day's token budget, then
+- Checks the model against the allowlist and the day's token and cost budgets, then
   forwards the call with the real provider key.
 - Filters MCP tool lists, refuses denied tools and holds the ones that need a
   human, as `ToolApproval`s.

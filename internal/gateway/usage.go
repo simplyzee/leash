@@ -16,9 +16,12 @@ const (
 	maxSSELine      = 4 << 20
 )
 
-// Usage is the tokens one call used.
+// Usage is the tokens one call used. Input includes cached input:
+// CacheRead and CacheWrite say how much of it was read from or written to
+// the provider's prompt cache, which is priced differently.
 type Usage struct {
-	Input, Output int64
+	Input, Output         int64
+	CacheRead, CacheWrite int64
 }
 
 // rawUsage covers Anthropic (input_tokens/output_tokens, plus cache tokens) and
@@ -30,13 +33,27 @@ type rawUsage struct {
 	CacheReadInputTokens     int64 `json:"cache_read_input_tokens"`
 	PromptTokens             int64 `json:"prompt_tokens"`
 	CompletionTokens         int64 `json:"completion_tokens"`
+	PromptTokensDetails      *struct {
+		CachedTokens int64 `json:"cached_tokens"`
+	} `json:"prompt_tokens_details"`
 }
 
 func (u rawUsage) usage() Usage {
 	return Usage{
 		Input:  u.InputTokens + u.CacheCreationInputTokens + u.CacheReadInputTokens + u.PromptTokens,
 		Output: u.OutputTokens + u.CompletionTokens,
+		// OpenAI counts cached tokens inside prompt_tokens; Anthropic counts
+		// them separately from input_tokens.
+		CacheRead:  u.CacheReadInputTokens + u.cachedPrompt(),
+		CacheWrite: u.CacheCreationInputTokens,
 	}
+}
+
+func (u rawUsage) cachedPrompt() int64 {
+	if u.PromptTokensDetails == nil {
+		return 0
+	}
+	return min(u.PromptTokensDetails.CachedTokens, u.PromptTokens)
 }
 
 type usageEnvelope struct {
@@ -132,6 +149,8 @@ func (m *meteredBody) sseLine(line []byte) {
 	if u, ok := usageFromJSON(bytes.TrimSpace(data)); ok {
 		m.max.Input = max(m.max.Input, u.Input)
 		m.max.Output = max(m.max.Output, u.Output)
+		m.max.CacheRead = max(m.max.CacheRead, u.CacheRead)
+		m.max.CacheWrite = max(m.max.CacheWrite, u.CacheWrite)
 	}
 }
 

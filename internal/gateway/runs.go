@@ -19,6 +19,7 @@ import (
 
 	leashv1alpha1 "github.com/simplyzee/leash/api/v1alpha1"
 	"github.com/simplyzee/leash/internal/audit"
+	"github.com/simplyzee/leash/internal/money"
 )
 
 const (
@@ -124,10 +125,12 @@ func (r *RunRecorder) Record(e audit.Event) {
 		st.Tokens.Input += e.InputTokens
 		st.Tokens.Output += e.OutputTokens
 		st.Tokens.Total += e.InputTokens + e.OutputTokens
+		st.CostMicros += e.CostMicros
 		if e.Model != "" {
 			m := s.model(e.Model)
 			m.InputTokens += e.InputTokens
 			m.OutputTokens += e.OutputTokens
+			m.CostMicros += e.CostMicros
 		}
 	case audit.ActionMCPRedact:
 		for _, n := range e.Redactions {
@@ -211,6 +214,11 @@ func MergeRunStatus(stored, delta leashv1alpha1.AgentRunStatus) leashv1alpha1.Ag
 	out.Tokens.Input += delta.Tokens.Input
 	out.Tokens.Output += delta.Tokens.Output
 	out.Tokens.Total += delta.Tokens.Total
+	out.CostMicros += delta.CostMicros
+	out.Cost = ""
+	if out.CostMicros > 0 {
+		out.Cost = money.FormatUSD(out.CostMicros)
+	}
 	out.ModelCalls += delta.ModelCalls
 	out.ToolCalls += delta.ToolCalls
 	out.Denied += delta.Denied
@@ -230,6 +238,7 @@ func MergeRunStatus(stored, delta leashv1alpha1.AgentRunStatus) leashv1alpha1.Ag
 			cur.Calls += m.Calls
 			cur.InputTokens += m.InputTokens
 			cur.OutputTokens += m.OutputTokens
+			cur.CostMicros += m.CostMicros
 		}
 	}
 	out.Models = nil
@@ -393,6 +402,8 @@ func (k *KubeRunStore) Add(ctx context.Context, delta *leashv1alpha1.AgentRun) e
 			"startedAt":    st.StartedAt,
 			"lastActivity": st.LastActivity,
 			"tokens":       map[string]int64{"input": st.Tokens.Input, "output": st.Tokens.Output, "total": st.Tokens.Total},
+			"costMicros":   st.CostMicros,
+			"cost":         nilIfEmpty(st.Cost),
 			"modelCalls":   st.ModelCalls,
 			"toolCalls":    st.ToolCalls,
 			"denied":       st.Denied,

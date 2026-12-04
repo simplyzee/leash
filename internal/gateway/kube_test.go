@@ -107,7 +107,7 @@ func TestStatusStoreAddsUsage(t *testing.T) {
 	}
 
 	// A new day replaces yesterday's numbers, zero values included.
-	if _, err := s.Add(ctx, key, leashv1alpha1.TokenUsage{Day: "2026-11-28"}, &limit); err != nil {
+	if _, err := s.Add(ctx, key, leashv1alpha1.TokenUsage{Day: "2026-11-28"}, Limits{Tokens: &limit}); err != nil {
 		t.Fatal(err)
 	}
 	got := get()
@@ -120,7 +120,7 @@ func TestStatusStoreAddsUsage(t *testing.T) {
 
 	// The same day adds.
 	for _, n := range []int64{600, 450} {
-		if _, err := s.Add(ctx, key, leashv1alpha1.TokenUsage{Day: "2026-11-28", InputTokens: n, TotalTokens: n}, &limit); err != nil {
+		if _, err := s.Add(ctx, key, leashv1alpha1.TokenUsage{Day: "2026-11-28", InputTokens: n, TotalTokens: n}, Limits{Tokens: &limit}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -137,7 +137,7 @@ func TestStatusStoreAddsUsage(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.Reader = &staleOnce{Reader: c, obj: stale}
-	stored, err := s.Add(ctx, key, leashv1alpha1.TokenUsage{Day: "2026-11-28", InputTokens: 10, TotalTokens: 10}, &limit)
+	stored, err := s.Add(ctx, key, leashv1alpha1.TokenUsage{Day: "2026-11-28", InputTokens: 10, TotalTokens: 10}, Limits{Tokens: &limit})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -146,7 +146,7 @@ func TestStatusStoreAddsUsage(t *testing.T) {
 	}
 
 	// A deleted policy is not an error.
-	if _, err := s.Add(ctx, types.NamespacedName{Namespace: "agents", Name: "gone"}, leashv1alpha1.TokenUsage{Day: "2026-11-28"}, nil); err != nil {
+	if _, err := s.Add(ctx, types.NamespacedName{Namespace: "agents", Name: "gone"}, leashv1alpha1.TokenUsage{Day: "2026-11-28"}, Limits{}); err != nil {
 		t.Fatalf("Add on missing policy: %v", err)
 	}
 }

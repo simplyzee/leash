@@ -37,7 +37,7 @@ type memStore struct {
 	saved map[types.NamespacedName]leashv1alpha1.TokenUsage
 }
 
-func (m *memStore) Add(_ context.Context, k types.NamespacedName, delta leashv1alpha1.TokenUsage, limit *int64) (leashv1alpha1.TokenUsage, error) {
+func (m *memStore) Add(_ context.Context, k types.NamespacedName, delta leashv1alpha1.TokenUsage, limits Limits) (leashv1alpha1.TokenUsage, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.saved == nil {
@@ -47,7 +47,7 @@ func (m *memStore) Add(_ context.Context, k types.NamespacedName, delta leashv1a
 	if u, ok := m.saved[k]; ok {
 		stored = &u
 	}
-	u := MergeUsage(stored, delta, limit)
+	u := MergeUsage(stored, delta, limits)
 	m.saved[k] = u
 	return u, nil
 }
@@ -143,6 +143,8 @@ providers:
     auth:
       header: x-api-key
       valueFromEnv: ANTHROPIC_API_KEY
+    prices:
+      "claude-sonnet-*": {input: 3, output: 15, cacheRead: 0.3, cacheWrite: 3.75}
   openai:
     url: %s
 mcpServers:
@@ -256,7 +258,7 @@ func TestModelNotInAllowlist(t *testing.T) {
 func TestModelBudgetExhausted(t *testing.T) {
 	up := newUpstream(t, "application/json", `{"usage":{"input_tokens":1,"output_tokens":1}}`)
 	h := newHarness(t, testPolicy(nil), up.URL, up.URL)
-	h.budget.Add(h.policy, 900, 100)
+	h.budget.Add(h.policy, 900, 100, 0)
 
 	resp, body := h.post(t, "/anthropic/v1/messages", `{"model":"claude-sonnet-4-5"}`)
 	if resp.StatusCode != http.StatusTooManyRequests || !strings.Contains(body, "budget exhausted") {
@@ -520,6 +522,15 @@ func TestToolDecision(t *testing.T) {
 
 // ---- budget ----
 
+// check is the token-budget view of Budget.Check.
+func check(b *Budget, p *leashv1alpha1.AgentPolicy) (ok bool, used, limit int64) {
+	st := b.Check(p)
+	if st.Limits.Tokens != nil {
+		limit = *st.Limits.Tokens
+	}
+	return !st.Usage.Exhausted, st.Usage.TotalTokens, limit
+}
+
 func TestBudgetDayRolloverAndPersistence(t *testing.T) {
 	key := types.NamespacedName{Namespace: "agents", Name: "claude"}
 	store := &memStore{saved: map[types.NamespacedName]leashv1alpha1.TokenUsage{
@@ -531,11 +542,11 @@ func TestBudgetDayRolloverAndPersistence(t *testing.T) {
 
 	// After a restart, today's count comes back from status.
 	p := store.policyFrom(testPolicy(nil))
-	if ok, used, limit := b.Check(p); !ok || used != 900 || limit != 1000 {
+	if ok, used, limit := check(b, p); !ok || used != 900 || limit != 1000 {
 		t.Fatalf("Check = %v %d %d", ok, used, limit)
 	}
-	b.Add(p, 50, 50)
-	if ok, _, _ := b.Check(p); ok {
+	b.Add(p, 50, 50, 0)
+	if ok, _, _ := check(b, p); ok {
 		t.Fatal("budget should be exhausted at 1000")
 	}
 	if err := b.Flush(context.Background()); err != nil {
@@ -546,13 +557,13 @@ func TestBudgetDayRolloverAndPersistence(t *testing.T) {
 		t.Fatalf("saved = %+v", saved)
 	}
 	// Still exhausted from what this replica wrote, even before its cache catches up.
-	if ok, used, _ := b.Check(p); ok || used != 1000 {
+	if ok, used, _ := check(b, p); ok || used != 1000 {
 		t.Fatalf("after flush Check = %v %d", ok, used)
 	}
 
 	// Midnight UTC resets it.
 	b.now = func() time.Time { return day1.Add(2 * time.Minute) }
-	if ok, used, _ := b.Check(p); !ok || used != 0 {
+	if ok, used, _ := check(b, p); !ok || used != 0 {
 		t.Fatalf("after midnight Check = %v %d", ok, used)
 	}
 	if err := b.Flush(context.Background()); err != nil {
@@ -571,8 +582,8 @@ func TestBudgetSharedAcrossReplicas(t *testing.T) {
 	a.now, b.now = now, now
 	ctx := context.Background()
 
-	a.Add(store.policyFrom(testPolicy(nil)), 400, 200)
-	b.Add(store.policyFrom(testPolicy(nil)), 100, 100)
+	a.Add(store.policyFrom(testPolicy(nil)), 400, 200, 0)
+	b.Add(store.policyFrom(testPolicy(nil)), 100, 100, 0)
 	if err := a.Flush(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -585,12 +596,12 @@ func TestBudgetSharedAcrossReplicas(t *testing.T) {
 
 	// Replica a sees b's tokens once its policy cache has them, and adds its own unflushed ones.
 	p := store.policyFrom(testPolicy(nil))
-	a.Add(p, 150, 0)
-	if ok, used, _ := a.Check(p); !ok || used != 950 {
+	a.Add(p, 150, 0, 0)
+	if ok, used, _ := check(a, p); !ok || used != 950 {
 		t.Fatalf("a: Check = %v %d", ok, used)
 	}
-	b.Add(p, 60, 0)
-	if ok, used, _ := b.Check(p); !ok || used != 860 {
+	b.Add(p, 60, 0, 0)
+	if ok, used, _ := check(b, p); !ok || used != 860 {
 		t.Fatalf("b: Check = %v %d", ok, used)
 	}
 	_ = a.Flush(ctx)
@@ -599,7 +610,7 @@ func TestBudgetSharedAcrossReplicas(t *testing.T) {
 		t.Fatalf("total = %+v", got)
 	}
 	// A stale cache never lowers what a replica knows (950, from its own write).
-	if ok, used, _ := a.Check(testPolicy(nil)); !ok || used != 950 {
+	if ok, used, _ := check(a, testPolicy(nil)); !ok || used != 950 {
 		t.Fatalf("stale policy: Check = %v %d", ok, used)
 	}
 }
@@ -609,19 +620,19 @@ func TestMergeUsage(t *testing.T) {
 	d := func(day string, in int64) leashv1alpha1.TokenUsage {
 		return leashv1alpha1.TokenUsage{Day: day, InputTokens: in, TotalTokens: in}
 	}
-	if u := MergeUsage(nil, d("2026-11-28", 50), &limit); u.TotalTokens != 50 || u.Exhausted {
+	if u := MergeUsage(nil, d("2026-11-28", 50), Limits{Tokens: &limit}); u.TotalTokens != 50 || u.Exhausted {
 		t.Fatalf("nil: %+v", u)
 	}
 	old := d("2026-11-27", 99)
-	if u := MergeUsage(&old, d("2026-11-28", 10), &limit); u.Day != "2026-11-28" || u.TotalTokens != 10 {
+	if u := MergeUsage(&old, d("2026-11-28", 10), Limits{Tokens: &limit}); u.Day != "2026-11-28" || u.TotalTokens != 10 {
 		t.Fatalf("older day replaced: %+v", u)
 	}
 	cur := d("2026-11-29", 5)
-	if u := MergeUsage(&cur, d("2026-11-28", 10), &limit); u != cur {
+	if u := MergeUsage(&cur, d("2026-11-28", 10), Limits{Tokens: &limit}); u != cur {
 		t.Fatalf("late delta for yesterday must not touch today: %+v", u)
 	}
 	same := d("2026-11-28", 95)
-	if u := MergeUsage(&same, d("2026-11-28", 10), &limit); u.TotalTokens != 105 || !u.Exhausted {
+	if u := MergeUsage(&same, d("2026-11-28", 10), Limits{Tokens: &limit}); u.TotalTokens != 105 || !u.Exhausted {
 		t.Fatalf("same day adds: %+v", u)
 	}
 }
@@ -629,8 +640,8 @@ func TestMergeUsage(t *testing.T) {
 func TestBudgetUnlimited(t *testing.T) {
 	b := NewBudget(&memStore{})
 	p := testPolicy(func(p *leashv1alpha1.AgentPolicy) { p.Spec.Models.DailyTokenBudget = nil })
-	b.Add(p, 1_000_000, 1_000_000)
-	if ok, _, limit := b.Check(p); !ok || limit != 0 {
+	b.Add(p, 1_000_000, 1_000_000, 0)
+	if ok, _, limit := check(b, p); !ok || limit != 0 {
 		t.Fatal("no budget means no limit")
 	}
 }

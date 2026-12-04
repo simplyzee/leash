@@ -25,7 +25,7 @@ Leash is a Kubernetes operator that puts guardrails around AI agent workloads:
   Leash turns it into network policy on whatever your cluster runs.
 - **`AgentIdentity`:** a scoped ServiceAccount and short-lived Vault tokens for
   exactly the secrets the agent needs. The same kill switch disables them instantly.
-- **The Leash gateway:** model allowlists, daily token budgets and MCP tool rules,
+- **The Leash gateway:** model allowlists, daily token and cost budgets, and MCP tool rules,
   including human approval for risky tools. Agents never need to hold provider keys.
 
 ```yaml
@@ -94,13 +94,14 @@ kubectl apply --server-side -f https://github.com/simplyzee/leash/releases/lates
 Each `vX.Y.Z` release publishes multi-arch images to `ghcr.io/simplyzee/leash`,
 the chart to `oci://ghcr.io/simplyzee/charts/leash`, and `install.yaml`.
 
-## Models, token budgets and MCP tools
+## Models, budgets and MCP tools
 
 ```yaml
 spec:
   models:
     allow: ["claude-sonnet-*", "claude-haiku-*"]
     dailyTokenBudget: 2000000           # shared by all selected agents; 429 when spent
+    dailyCostBudget: "25.00"            # US dollars, from prices you set in the gateway config
   mcp:
     servers:
     - name: github

@@ -473,6 +473,14 @@ spec:
                     minItems: 1
                     type: array
                     x-kubernetes-list-type: atomic
+                  dailyCostBudget:
+                    description: |-
+                      DailyCostBudget caps spending per UTC day, in US dollars (for example
+                      "25.00"), priced from the gateway's provider prices. Like the token budget,
+                      once it's spent the gateway answers 429 until midnight UTC. Models with no
+                      price are refused while it's set.
+                    pattern: ^[0-9]{1,9}(\.[0-9]{1,2})?$
+                    type: string
                   dailyTokenBudget:
                     description: |-
                       DailyTokenBudget caps input plus output tokens per UTC day, shared by every
@@ -665,6 +673,15 @@ spec:
                 description: Usage is today's model token usage, written by the Leash
                   gateway.
                 properties:
+                  cost:
+                    description: Cost is CostMicros in dollars, to the cent, for reading.
+                    type: string
+                  costMicros:
+                    description: |-
+                      CostMicros is today's spend in millionths of a US dollar, when the
+                      gateway has prices for the models used.
+                    format: int64
+                    type: integer
                   day:
                     description: Day is the UTC date (YYYY-MM-DD) the counts are for.
                     type: string

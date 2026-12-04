@@ -94,6 +94,14 @@ type ModelPolicy struct {
 	// +optional
 	// +kubebuilder:validation:Minimum=1
 	DailyTokenBudget *int64 `json:"dailyTokenBudget,omitempty"`
+
+	// DailyCostBudget caps spending per UTC day, in US dollars (for example
+	// "25.00"), priced from the gateway's provider prices. Like the token budget,
+	// once it's spent the gateway answers 429 until midnight UTC. Models with no
+	// price are refused while it's set.
+	// +optional
+	// +kubebuilder:validation:Pattern=`^[0-9]{1,9}(\.[0-9]{1,2})?$`
+	DailyCostBudget string `json:"dailyCostBudget,omitempty"`
 }
 
 // MCPPolicy restricts MCP tool use.
@@ -312,6 +320,11 @@ type TokenUsage struct {
 	OutputTokens int64 `json:"outputTokens,omitempty"`
 	// TotalTokens is input plus output.
 	TotalTokens int64 `json:"totalTokens,omitempty"`
+	// CostMicros is today's spend in millionths of a US dollar, when the
+	// gateway has prices for the models used.
+	CostMicros int64 `json:"costMicros,omitempty"`
+	// Cost is CostMicros in dollars, to the cent, for reading.
+	Cost string `json:"cost,omitempty"`
 	// Exhausted is true once the daily budget is used up.
 	Exhausted bool `json:"exhausted,omitempty"`
 }

@@ -328,5 +328,34 @@ if gateway_logs | grep '"type":"leash.audit"' | grep -q 'ghp_'; then fail "the t
 run_redactions() { kubectl -n agents get agentruns -o jsonpath='{range .items[*]}{.status.redactions}{"\n"}{end}' | grep -qE '^[1-9]'; }
 eventually 45 "AgentRun counts the redaction" run_redactions
 
+pause
+
+title "16. Cost budgets"
+say "The gateway config prices claude-sonnet-* at \$3 in and \$15 out per million"
+say "tokens, so every call so far has a cost. claude-haiku-* has no price."
+spend_counted() { [[ -n $(kubectl -n agents get agentpolicy claude-agent -o jsonpath='{.status.usage.cost}') ]]; }
+eventually 30 "today's spend is in status.usage.cost" spend_counted
+echo "  \$$(kubectl -n agents get agentpolicy claude-agent -o jsonpath='{.status.usage.cost}') spent today"
+run_cost() { kubectl -n agents get agentruns -o jsonpath='{range .items[*]}{.status.costMicros}{"\n"}{end}' | grep -qE '^[1-9]'; }
+eventually 45 "AgentRuns record what their calls cost" run_cost
+
+say "With a cost budget, a model the gateway can't price is refused:"
+show "kubectl -n agents patch agentpolicy claude-agent --type merge -p '{\"spec\":{\"models\":{\"dailyCostBudget\":\"100\"}}}'"
+kubectl -n agents patch agentpolicy claude-agent --type merge -p '{"spec":{"models":{"dailyCostBudget":"100"}}}' >/dev/null
+unpriced() { model_call claude-haiku-4-5 && code_is 403 && body_has "has no price"; }
+eventually 30 "an unpriced model is refused (HTTP 403)" unpriced
+echo "  $BODY"
+priced_ok() { model_call claude-sonnet-4-5 && code_is 200; }
+eventually 30 "a priced model is still allowed" priced_ok
+
+say "Lower the cost budget below what's been spent:"
+show "kubectl -n agents patch agentpolicy claude-agent --type merge -p '{\"spec\":{\"models\":{\"dailyCostBudget\":\"0.01\"}}}'"
+kubectl -n agents patch agentpolicy claude-agent --type merge -p '{"spec":{"models":{"dailyCostBudget":"0.01"}}}' >/dev/null
+cost_spent() { model_call claude-sonnet-4-5 && code_is 429 && body_has "daily cost budget of \$0.01 spent"; }
+eventually 30 "over the cost budget: HTTP 429 until midnight UTC" cost_spent
+echo "  $BODY"
+kubectl -n agents patch agentpolicy claude-agent --type json -p '[{"op":"remove","path":"/spec/models/dailyCostBudget"}]' >/dev/null
+eventually 30 "without the cost budget, model calls work again" allowed_model_ok
+
 printf '\n\033[1m%d passed, %d failed\033[0m\n' "$PASSED" "$FAILED"
 [[ $FAILED -eq 0 ]]

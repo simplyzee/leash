@@ -19,6 +19,9 @@ gateway:
         auth:
           header: x-api-key
           valueFromEnv: ANTHROPIC_API_KEY
+        # claude-haiku-* is allowed by the policy but has no price (step 16).
+        prices:
+          "claude-sonnet-*": {input: 3, output: 15}
     mcpServers:
       github:
         url: http://mock-upstream.upstreams.svc.cluster.local:8080/mcp

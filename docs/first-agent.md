@@ -25,7 +25,92 @@ ANTHROPIC_API_KEY=placeholder
 | OpenAI | `OPENAI_BASE_URL=http://leash-gateway.leash-system.svc:8080/openai/v1` |
 | MCP server `github` | `http://leash-gateway.leash-system.svc:8080/mcp/github` (Streamable HTTP) |
 
-## 3. Write the policy
+
+## 3. Use the SDKs
+
+The SDKs use the gateway's base URL and a placeholder API key. The
+gateway replaces the placeholder with the real provider key.
+
+### Anthropic Python
+
+```python
+import os
+from anthropic import Anthropic
+
+client = Anthropic(
+    base_url=os.environ["ANTHROPIC_BASE_URL"],
+    api_key="placeholder",
+)
+response = client.messages.create(
+    model="claude-sonnet-4-5",
+    max_tokens=20,
+    messages=[{"role": "user", "content": "Say hello"}],
+)
+print(response.content)
+```
+
+### Anthropic TypeScript
+
+```typescript
+import Anthropic from "@anthropic-ai/sdk";
+
+const client = new Anthropic({
+  baseURL: process.env.ANTHROPIC_BASE_URL,
+  apiKey: "placeholder",
+});
+const response = await client.messages.create({
+  model: "claude-sonnet-4-5",
+  max_tokens: 20,
+  messages: [{ role: "user", content: "Say hello" }],
+});
+console.log(response.content);
+```
+
+### OpenAI Python
+
+```python
+import os
+from openai import OpenAI
+
+client = OpenAI(
+    base_url=os.environ["OPENAI_BASE_URL"],
+    api_key="placeholder",
+)
+response = client.chat.completions.create(
+    model="claude-sonnet-4-5",
+    messages=[{"role": "user", "content": "Say hello"}],
+)
+print(response.choices[0].message.content)
+```
+
+### OpenAI TypeScript
+
+```typescript
+import OpenAI from "openai";
+
+const client = new OpenAI({
+  baseURL: process.env.OPENAI_BASE_URL,
+  apiKey: "placeholder",
+});
+const response = await client.chat.completions.create({
+  model: "claude-sonnet-4-5",
+  messages: [{ role: "user", content: "Say hello" }],
+});
+console.log(response.choices[0].message.content);
+```
+
+### Environment variables
+
+Tools that read these variables can use the gateway without
+setting the base URL in code:
+
+```sh
+export ANTHROPIC_BASE_URL=http://leash-gateway.leash-system.svc:8080/anthropic
+export OPENAI_BASE_URL=http://leash-gateway.leash-system.svc:8080/openai/v1
+```
+
+
+## 4. Write the policy
 
 ```yaml
 apiVersion: leash.simplyzee.dev/v1alpha1
@@ -57,7 +142,7 @@ Egress to the gateway is added for you whenever a policy sets `models` or `mcp`.
 You only list what the agent reaches directly.
 :::
 
-## 4. Check it
+## 5. Check it
 
 ```sh
 kubectl -n agents get agentpolicy claude-agent

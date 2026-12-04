@@ -23,6 +23,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 
 	"github.com/simplyzee/leash/internal/audit"
+	"github.com/simplyzee/leash/internal/money"
 	"github.com/simplyzee/leash/internal/ratelimit"
 	"github.com/simplyzee/leash/internal/redact"
 )
@@ -37,6 +38,7 @@ type Metrics struct {
 	Requests   *prometheus.CounterVec
 	Tokens     *prometheus.CounterVec
 	Redactions *prometheus.CounterVec
+	Cost       *prometheus.CounterVec
 }
 
 // NewMetrics creates the gateway metrics and registers them with reg (if not nil).
@@ -54,9 +56,13 @@ func NewMetrics(reg prometheus.Registerer) *Metrics {
 			Name: "leash_gateway_redactions_total",
 			Help: "Secrets removed from MCP results, by detector.",
 		}, []string{"namespace", "policy", "detector"}),
+		Cost: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "leash_gateway_cost_usd_total",
+			Help: "What model calls through the Leash gateway cost, in US dollars, from the gateway's prices.",
+		}, []string{"namespace", "policy", "provider", "model"}),
 	}
 	if reg != nil {
-		reg.MustRegister(m.Requests, m.Tokens, m.Redactions)
+		reg.MustRegister(m.Requests, m.Tokens, m.Redactions, m.Cost)
 	}
 	return m
 }
@@ -182,6 +188,14 @@ func (s *Server) serveModel(w http.ResponseWriter, r *http.Request, c *Caller, p
 			writeHTTPError(w, http.StatusForbidden, "permission_error", "Leash: "+reason)
 			return
 		}
+		if _, priced := up.PriceFor(model); !priced && limitsOf(c.Policy).CostMicros != nil {
+			reason := fmt.Sprintf("model %q has no price in the gateway config, so it can't be counted against the cost budget", model)
+			log.Info("model call refused", "model", model, "reason", reason)
+			s.count(c, "model", "denied")
+			s.record(c, audit.Event{Action: audit.ActionModelCall, Decision: audit.Denied, Provider: provider, Model: model, Reason: reason})
+			writeHTTPError(w, http.StatusForbidden, "permission_error", "Leash: "+reason)
+			return
+		}
 	} else if ok, reason := ModelAPIAllowed(c.Policy); !ok {
 		s.count(c, "model", "denied")
 		s.record(c, audit.Event{Action: audit.ActionModelCall, Decision: audit.Denied, Provider: provider, Reason: reason})
@@ -189,16 +203,15 @@ func (s *Server) serveModel(w http.ResponseWriter, r *http.Request, c *Caller, p
 		return
 	}
 
-	if ok, used, limit := s.Budget.Check(c.Policy); !ok {
+	if st := s.Budget.Check(c.Policy); st.Usage.Exhausted {
 		now := s.clock().UTC()
 		midnight := time.Date(now.Year(), now.Month(), now.Day()+1, 0, 0, 0, 0, time.UTC)
 		w.Header().Set("Retry-After", strconv.Itoa(int(midnight.Sub(now).Seconds())+1))
-		log.Info("model call refused: budget exhausted", "used", used, "limit", limit)
+		reason := budgetReason(st)
+		log.Info("model call refused: budget exhausted", "tokens", st.Usage.TotalTokens, "costMicros", st.Usage.CostMicros)
 		s.count(c, "model", "budget_exhausted")
-		s.record(c, audit.Event{Action: audit.ActionModelCall, Decision: audit.BudgetExhausted, Provider: provider, Model: model,
-			Reason: fmt.Sprintf("daily token budget exhausted (%d of %d tokens used)", used, limit)})
-		writeHTTPError(w, http.StatusTooManyRequests, "rate_limit_error",
-			fmt.Sprintf("Leash: daily token budget exhausted (%d of %d tokens used); it resets at midnight UTC", used, limit))
+		s.record(c, audit.Event{Action: audit.ActionModelCall, Decision: audit.BudgetExhausted, Provider: provider, Model: model, Reason: reason})
+		writeHTTPError(w, http.StatusTooManyRequests, "rate_limit_error", "Leash: "+reason+"; it resets at midnight UTC")
 		return
 	}
 
@@ -221,15 +234,22 @@ func (s *Server) serveModel(w http.ResponseWriter, r *http.Request, c *Caller, p
 		Transport: s.Transport,
 		ModifyResponse: func(resp *http.Response) error {
 			resp.Body = newMeteredBody(resp.Body, isEventStream(resp.Header), func(u Usage) {
-				s.Budget.Add(c.Policy, u.Input, u.Output)
+				var cost int64
+				if price, ok := up.PriceFor(model); ok {
+					cost = price.Cost(u)
+				}
+				s.Budget.Add(c.Policy, u.Input, u.Output, cost)
 				s.countModelTokens(c.Policy, u)
 				if u.Input > 0 || u.Output > 0 {
 					s.record(c, audit.Event{Action: audit.ActionModelUsage, Provider: provider, Model: model,
-						InputTokens: u.Input, OutputTokens: u.Output})
+						InputTokens: u.Input, OutputTokens: u.Output, CostMicros: cost})
 				}
 				if s.Metrics != nil && (u.Input > 0 || u.Output > 0) {
 					s.Metrics.Tokens.WithLabelValues(c.Pod.Namespace, c.Policy.Name, provider, model, "input").Add(float64(u.Input))
 					s.Metrics.Tokens.WithLabelValues(c.Pod.Namespace, c.Policy.Name, provider, model, "output").Add(float64(u.Output))
+				}
+				if s.Metrics != nil && cost > 0 {
+					s.Metrics.Cost.WithLabelValues(c.Pod.Namespace, c.Policy.Name, provider, model).Add(float64(cost) / 1e6)
 				}
 			})
 			return nil
@@ -554,3 +574,16 @@ func (s *sseRewriter) rewriteLine(line []byte) []byte {
 }
 
 func (s *sseRewriter) Close() error { return s.src.Close() }
+
+// budgetReason says which daily budget ran out.
+func budgetReason(st BudgetState) string {
+	if st.CostSpent() {
+		return fmt.Sprintf("daily cost budget of $%s spent ($%s used)",
+			money.FormatUSD(*st.Limits.CostMicros), money.FormatUSD(st.Usage.CostMicros))
+	}
+	var limit int64
+	if st.Limits.Tokens != nil {
+		limit = *st.Limits.Tokens
+	}
+	return fmt.Sprintf("daily token budget exhausted (%d of %d tokens used)", st.Usage.TotalTokens, limit)
+}

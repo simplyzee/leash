@@ -87,6 +87,13 @@ type AgentRunStatus struct {
 	// Tokens used by model calls.
 	// +optional
 	Tokens TokenCounts `json:"tokens,omitempty"`
+	// CostMicros is what the model calls cost, in millionths of a US dollar,
+	// when the gateway has prices for the models used.
+	// +optional
+	CostMicros int64 `json:"costMicros,omitempty"`
+	// Cost is CostMicros in dollars, to the cent, for reading.
+	// +optional
+	Cost string `json:"cost,omitempty"`
 	// ModelCalls that reached a provider.
 	// +optional
 	ModelCalls int64 `json:"modelCalls,omitempty"`

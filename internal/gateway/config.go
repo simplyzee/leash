@@ -9,10 +9,13 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"path"
 	"regexp"
 	"sort"
 
 	"sigs.k8s.io/yaml"
+
+	"github.com/simplyzee/leash/internal/money"
 )
 
 var upstreamNameRE = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]*[a-z0-9])?$`)
@@ -31,9 +34,55 @@ type Upstream struct {
 	// Auth, if set, makes the gateway add the credential itself, replacing any
 	// the agent sent. Agents then never hold the key.
 	Auth *UpstreamAuth `json:"auth,omitempty"`
+	// Prices, for model providers: US dollars per million tokens, by model
+	// name or glob. They're used for cost budgets and cost metrics. Leash
+	// ships none: set what you pay.
+	Prices map[string]Price `json:"prices,omitempty"`
 
 	target    *url.URL
 	authValue string
+}
+
+// Price is what a model costs, in US dollars per million tokens.
+type Price struct {
+	Input  float64 `json:"input"`
+	Output float64 `json:"output"`
+	// CacheRead and CacheWrite price cached input tokens (Anthropic prompt
+	// caching). They default to Input.
+	CacheRead  *float64 `json:"cacheRead,omitempty"`
+	CacheWrite *float64 `json:"cacheWrite,omitempty"`
+}
+
+// Cost is what usage costs at this price.
+func (p Price) Cost(u Usage) money.Micros {
+	cacheRead, cacheWrite := p.Input, p.Input
+	if p.CacheRead != nil {
+		cacheRead = *p.CacheRead
+	}
+	if p.CacheWrite != nil {
+		cacheWrite = *p.CacheWrite
+	}
+	uncached := u.Input - u.CacheRead - u.CacheWrite
+	return money.PerMillion(uncached, p.Input) + money.PerMillion(u.CacheRead, cacheRead) +
+		money.PerMillion(u.CacheWrite, cacheWrite) + money.PerMillion(u.Output, p.Output)
+}
+
+// PriceFor returns the price for a model: an exact entry, or else the longest
+// glob that matches.
+func (u *Upstream) PriceFor(model string) (Price, bool) {
+	if u == nil || model == "" {
+		return Price{}, false
+	}
+	if p, ok := u.Prices[model]; ok {
+		return p, true
+	}
+	best, found := "", false
+	for pat := range u.Prices {
+		if ok, _ := path.Match(pat, model); ok && (!found || len(pat) > len(best) || (len(pat) == len(best) && pat < best)) {
+			best, found = pat, true
+		}
+	}
+	return u.Prices[best], found
 }
 
 // UpstreamAuth injects a credential header.
@@ -107,6 +156,15 @@ func (u *Upstream) resolve(getenv func(string) string) error {
 		return fmt.Errorf("url %q must be an absolute http(s) URL", u.URL)
 	}
 	u.target = t
+	for pat, p := range u.Prices {
+		if _, err := path.Match(pat, ""); err != nil {
+			return fmt.Errorf("prices[%q]: %w", pat, err)
+		}
+		neg := p.Input < 0 || p.Output < 0 || (p.CacheRead != nil && *p.CacheRead < 0) || (p.CacheWrite != nil && *p.CacheWrite < 0)
+		if neg {
+			return fmt.Errorf("prices[%q]: prices can't be negative", pat)
+		}
+	}
 	if u.Auth != nil {
 		if u.Auth.Header == "" || u.Auth.ValueFromEnv == "" {
 			return errors.New("auth needs header and valueFromEnv")

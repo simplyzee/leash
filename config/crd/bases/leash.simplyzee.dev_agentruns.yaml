@@ -106,6 +106,15 @@ spec:
                     format: int64
                     type: integer
                 type: object
+              cost:
+                description: Cost is CostMicros in dollars, to the cent, for reading.
+                type: string
+              costMicros:
+                description: |-
+                  CostMicros is what the model calls cost, in millionths of a US dollar,
+                  when the gateway has prices for the models used.
+                format: int64
+                type: integer
               denied:
                 description: Denied counts every refused model or tool call, budget
                   refusals included.
@@ -145,6 +154,11 @@ spec:
                   description: ModelUsage is one model's share of a run.
                   properties:
                     calls:
+                      format: int64
+                      type: integer
+                    costMicros:
+                      description: CostMicros is this model's cost, in millionths
+                        of a US dollar.
                       format: int64
                       type: integer
                     inputTokens:

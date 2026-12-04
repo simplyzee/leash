@@ -145,7 +145,7 @@ func TestUnpricedModelUnderCostBudget(t *testing.T) {
 	// gpt-4.1-mini is allowed, but the openai provider has no prices.
 	h := newHarness(t, testPolicy(withCostBudget("5")), up.URL, up.URL)
 	resp, body := h.post(t, "/openai/v1/chat/completions", `{"model":"gpt-4.1-mini"}`)
-	if resp.StatusCode != http.StatusForbidden || !strings.Contains(body, `"gpt-4.1-mini" has no price`) {
+	if resp.StatusCode != http.StatusForbidden || !strings.Contains(body, `gpt-4.1-mini\" has no price`) {
 		t.Fatalf("status %d: %s", resp.StatusCode, body)
 	}
 	if up.calls() != 0 {

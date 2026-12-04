@@ -3,11 +3,11 @@ IMG ?= ghcr.io/simplyzee/leash:dev
 LOCALBIN ?= $(shell pwd)/bin
 CONTROLLER_GEN ?= $(LOCALBIN)/controller-gen
 KUSTOMIZE ?= $(LOCALBIN)/kustomize
-CONTROLLER_TOOLS_VERSION ?= v0.18.0
+CONTROLLER_TOOLS_VERSION ?= v0.23.0
 KUSTOMIZE_VERSION ?= v5.6.0
 ENVTEST ?= $(LOCALBIN)/setup-envtest
-ENVTEST_VERSION ?= release-0.21
-ENVTEST_K8S_VERSION ?= 1.33.0
+ENVTEST_VERSION ?= release-0.25
+ENVTEST_K8S_VERSION ?= 1.37.0
 
 .PHONY: all
 all: build

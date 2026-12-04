@@ -297,3 +297,4 @@ replacing `plugins/leash.yaml` with the release's `kubectl-leash_<version>_krew.
 - [x] Freeze can also scale agents to zero (`spec.onFreeze.scaleToZero`) and restore them
 - [x] Freeze can revoke the agents' dynamic Vault credentials (`spec.vault.revokeOnFreeze`)
 - [x] Warn when other network policies widen an agent's egress (`EgressWidened` condition)
+- [ ] Security review before v1.0: a published threat model, static analysis, fuzzing and image scanning in CI ([#38](https://github.com/simplyzee/leash/issues/38))

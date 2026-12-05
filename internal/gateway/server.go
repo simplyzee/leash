@@ -184,8 +184,13 @@ func (s *Server) serveModel(w http.ResponseWriter, r *http.Request, c *Caller, p
 
 	// Only the inference APIs: the rest of a provider's API would use the
 	// shared key outside the model allowlist and budgets.
+	reason := ""
 	if !cleanPath(rest) || !up.EndpointAllowed(r.Method, rest) {
-		reason := fmt.Sprintf("%s %s is not an endpoint agents may use on provider %q", r.Method, rest, provider)
+		reason = fmt.Sprintf("%s %s is not an endpoint agents may use on provider %q", r.Method, rest, provider)
+	} else {
+		reason = up.agentProblem(r)
+	}
+	if reason != "" {
 		log.Info("model call refused", "reason", reason)
 		s.count(c, "model", "denied")
 		s.record(r.Context(), c, audit.Event{Action: audit.ActionModelCall, Decision: audit.Denied, Provider: provider, Reason: reason})
@@ -204,9 +209,13 @@ func (s *Server) serveModel(w http.ResponseWriter, r *http.Request, c *Caller, p
 			Model string `json:"model"`
 		}
 		_ = json.Unmarshal(body, &req)
-		model = req.Model
+		var problem string
+		model, problem = up.modelFor(provider, rest, body, req.Model)
 		ok, reason := ModelAllowed(c.Policy, model)
-		if model == "" {
+		switch {
+		case problem != "":
+			ok, reason = false, problem
+		case model == "":
 			ok, reason = false, "the request names no model, so it can't be checked against the allowlist"
 		}
 		if !ok {
@@ -259,9 +268,9 @@ func (s *Server) serveModel(w http.ResponseWriter, r *http.Request, c *Caller, p
 		Rewrite: func(pr *httputil.ProxyRequest) {
 			route(pr, up, rest)
 		},
-		Transport: s.transport(),
+		Transport: s.transportFor(up),
 		ModifyResponse: func(resp *http.Response) error {
-			resp.Body = newMeteredBody(resp.Body, isEventStream(resp.Header), func(u Usage) {
+			resp.Body = meteredResponse(resp.Body, resp.Header.Get("Content-Type"), func(u Usage) {
 				var cost int64
 				if price, ok := up.PriceFor(model); ok {
 					cost = price.Cost(u)
@@ -283,7 +292,7 @@ func (s *Server) serveModel(w http.ResponseWriter, r *http.Request, c *Caller, p
 			return nil
 		},
 		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
-			log.Error(err, "upstream request failed")
+			log.Error(err, "upstream request failed", "model", model)
 			writeHTTPError(w, http.StatusBadGateway, "api_error", "Leash: upstream request failed")
 		},
 		FlushInterval: -1, // stream SSE immediately
@@ -306,9 +315,10 @@ func route(pr *httputil.ProxyRequest, up *Upstream, rest string) {
 	// Let the transport negotiate compression itself, so it decompresses the
 	// response and the gateway can read usage and tool lists.
 	pr.Out.Header.Del("Accept-Encoding")
+	if up.managesCredentials() {
+		stripCredentials(pr.Out.Header)
+	}
 	if a := up.Auth; a != nil {
-		pr.Out.Header.Del("Authorization")
-		pr.Out.Header.Del("X-Api-Key")
 		pr.Out.Header.Set(a.Header, a.Prefix+up.authValue)
 	}
 }

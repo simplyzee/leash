@@ -26,7 +26,8 @@ Leash is a Kubernetes operator that puts guardrails around AI agent workloads:
 - **`AgentIdentity`:** a scoped ServiceAccount and short-lived Vault tokens for
   exactly the secrets the agent needs. The same kill switch disables them instantly.
 - **The Leash gateway:** model allowlists, daily token and cost budgets, and MCP tool rules,
-  including human approval for risky tools. Agents never need to hold provider keys.
+  including human approval for risky tools, for Anthropic, OpenAI, Gemini, Amazon Bedrock
+  and Azure OpenAI. Agents never need to hold provider keys.
 
 ```yaml
 apiVersion: leash.simplyzee.dev/v1alpha1
@@ -306,7 +307,7 @@ replacing `plugins/leash.yaml` with the release's `kubectl-leash_<version>_krew.
 **Next, v0.9: see it and use more models**
 
 - [x] OpenTelemetry tracing for gateway model and tool calls ([#58](https://github.com/simplyzee/leash/issues/58))
-- [ ] Gateway providers: Google Gemini ([#59](https://github.com/simplyzee/leash/issues/59)), Amazon Bedrock ([#60](https://github.com/simplyzee/leash/issues/60)), Azure OpenAI deployments ([#61](https://github.com/simplyzee/leash/issues/61))
+- [x] Gateway providers: Google Gemini ([#59](https://github.com/simplyzee/leash/issues/59)), Amazon Bedrock ([#60](https://github.com/simplyzee/leash/issues/60)), Azure OpenAI deployments ([#61](https://github.com/simplyzee/leash/issues/61))
 - [ ] `kubectl leash version` and `-o json|yaml` ([#22](https://github.com/simplyzee/leash/issues/22), [#23](https://github.com/simplyzee/leash/issues/23))
 - [ ] Node-local DNS caches ([#25](https://github.com/simplyzee/leash/issues/25)) and tested on EKS, GKE and AKS ([#27](https://github.com/simplyzee/leash/issues/27))
 

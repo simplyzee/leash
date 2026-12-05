@@ -19,14 +19,17 @@ With the chart:
 gateway:
   tracing:
     endpoint: http://otel-collector.observability:4318
-    protocol: http/protobuf      # or grpc, usually on port 4317
     sampler: parentbased_traceidratio
     samplerArg: "0.25"
 ```
 
+The gateway sends OTLP over HTTP (`http/protobuf`, usually port 4318), which
+OpenTelemetry collectors, Grafana Alloy, Tempo and Jaeger all accept. It
+doesn't support OTLP over gRPC.
+
 Without the chart, set the standard environment variables on the gateway:
 `OTEL_EXPORTER_OTLP_ENDPOINT` (or `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`),
-`OTEL_EXPORTER_OTLP_PROTOCOL`, `OTEL_TRACES_SAMPLER`, `OTEL_SERVICE_NAME`
+`OTEL_TRACES_SAMPLER`, `OTEL_SERVICE_NAME`
 (default `leash-gateway`) and `OTEL_RESOURCE_ATTRIBUTES`. Put headers your
 collector needs, such as an API key, in `OTEL_EXPORTER_OTLP_HEADERS` from a
 Secret, with the chart's `gateway.extraEnv`. `OTEL_SDK_DISABLED=true` turns

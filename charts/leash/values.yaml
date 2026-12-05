@@ -119,10 +119,8 @@ gateway:
   # unless endpoint is set. Other OTEL_* settings, such as
   # OTEL_EXPORTER_OTLP_HEADERS from a Secret, go in extraEnv.
   tracing:
-    # -- OTLP endpoint, such as http://otel-collector.observability:4318.
+    # -- OTLP/HTTP endpoint, such as http://otel-collector.observability:4318.
     endpoint: ""
-    # -- http/protobuf (port 4318) or grpc (port 4317).
-    protocol: http/protobuf
     # -- OTEL_TRACES_SAMPLER, such as parentbased_traceidratio. Empty: the
     # SDK default, parentbased_always_on.
     sampler: ""

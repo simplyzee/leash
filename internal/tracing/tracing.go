@@ -15,7 +15,6 @@ import (
 
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
-	"go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc"
 	"go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp"
 	"go.opentelemetry.io/otel/propagation"
 	"go.opentelemetry.io/otel/sdk/resource"
@@ -34,20 +33,17 @@ func Enabled(getenv func(string) string) bool {
 	return getenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT") != "" || getenv("OTEL_EXPORTER_OTLP_ENDPOINT") != ""
 }
 
-// Protocol is the OTLP protocol the environment asks for: grpc, or
-// http/protobuf (the default, as in the OpenTelemetry spec).
+// Protocol checks the OTLP protocol the environment asks for. Only
+// http/protobuf, the OpenTelemetry default, is supported.
 func Protocol(getenv func(string) string) (string, error) {
 	p := getenv("OTEL_EXPORTER_OTLP_TRACES_PROTOCOL")
 	if p == "" {
 		p = getenv("OTEL_EXPORTER_OTLP_PROTOCOL")
 	}
-	switch p {
-	case "", "http/protobuf":
+	if p == "" || p == "http/protobuf" {
 		return "http/protobuf", nil
-	case "grpc":
-		return "grpc", nil
 	}
-	return "", fmt.Errorf("unsupported OTLP protocol %q: use grpc or http/protobuf", p)
+	return "", fmt.Errorf("unsupported OTLP protocol %q: Leash sends traces over http/protobuf (usually port 4318)", p)
 }
 
 // Setup installs a tracer provider and the W3C trace context propagator when
@@ -59,16 +55,10 @@ func Setup(ctx context.Context, service string) (enabled bool, shutdown func(con
 	if !Enabled(os.Getenv) {
 		return false, shutdown, nil
 	}
-	proto, err := Protocol(os.Getenv)
-	if err != nil {
+	if _, err := Protocol(os.Getenv); err != nil {
 		return false, shutdown, err
 	}
-	var exp sdktrace.SpanExporter
-	if proto == "grpc" {
-		exp, err = otlptracegrpc.New(ctx)
-	} else {
-		exp, err = otlptracehttp.New(ctx)
-	}
+	exp, err := otlptracehttp.New(ctx)
 	if err != nil {
 		return false, shutdown, fmt.Errorf("creating the OTLP exporter: %w", err)
 	}

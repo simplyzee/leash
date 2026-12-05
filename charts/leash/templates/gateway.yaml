@@ -165,7 +165,7 @@ spec:
             - name: OTEL_EXPORTER_OTLP_ENDPOINT
               value: {{ .endpoint | quote }}
             - name: OTEL_EXPORTER_OTLP_PROTOCOL
-              value: {{ .protocol | default "http/protobuf" | quote }}
+              value: http/protobuf
             {{- with .sampler }}
             - name: OTEL_TRACES_SAMPLER
               value: {{ . | quote }}

@@ -37,8 +37,8 @@ const ReasonTokensRevoked = "VaultTokensRevoked"
 // kept, so a pod that logs in before the pod cache sees it isn't revoked.
 const DefaultTokenGrace = 2 * time.Minute
 
-// forgetPodsAfter is how long a pod is remembered after it was last seen
-// running: longer than a projected ServiceAccount token can be valid for.
+// forgetPodsAfter is how long a pod is remembered after it was last seen:
+// longer than a projected ServiceAccount token can be valid for.
 const forgetPodsAfter = 48 * time.Hour
 
 var tokensRevoked = prometheus.NewCounterVec(prometheus.CounterOpts{
@@ -65,8 +65,8 @@ type TokenSweeper struct {
 
 	// tokens caches lookups by accessor, so each token is looked up once.
 	tokens map[string]vault.TokenInfo
-	// seen records when pods were last seen running: one that disappears has
-	// exited. Kept for forgetPodsAfter, so a pod's JWT replayed after it's gone
+	// seen records when pods were last seen, in any phase: one that
+	// disappears has been deleted. Kept for forgetPodsAfter, so a pod's JWT replayed after it's gone
 	// is still recognised.
 	seen map[types.UID]time.Time
 }
@@ -138,9 +138,7 @@ func (s *TokenSweeper) Sweep(ctx context.Context) error {
 		for i := range pl.Items {
 			p := &pl.Items[i]
 			pods[p.UID] = p
-			if !podExited(p) {
-				s.seen[p.UID] = now
-			}
+			s.seen[p.UID] = now
 		}
 	}
 

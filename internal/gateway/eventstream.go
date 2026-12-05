@@ -28,15 +28,16 @@ var errEventStream = errors.New("malformed event stream")
 // of buf, and what's left after them.
 func splitEventStream(buf []byte) (payloads [][]byte, rest []byte, err error) {
 	for len(buf) >= 12 {
-		total := binary.BigEndian.Uint32(buf[0:4])
-		headers := binary.BigEndian.Uint32(buf[4:8])
 		if crc32.ChecksumIEEE(buf[0:8]) != binary.BigEndian.Uint32(buf[8:12]) {
 			return payloads, nil, errEventStream
 		}
+		// Lengths are uint32, so they fit an int.
+		total := int(binary.BigEndian.Uint32(buf[0:4]))
+		headers := int(binary.BigEndian.Uint32(buf[4:8]))
 		if total < 16 || total > maxEventStreamMessage || headers > total-16 {
 			return payloads, nil, errEventStream
 		}
-		if uint32(len(buf)) < total {
+		if len(buf) < total {
 			break
 		}
 		payloads = append(payloads, buf[12+headers:total-4])

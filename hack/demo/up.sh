@@ -74,8 +74,6 @@ echo "Vault ready: kubernetes and jwt auth, Leash operator role, two secrets"
 step "Mock model provider and MCP server"
 kubectl apply -f hack/demo/upstreams.yaml
 kubectl -n upstreams rollout status deploy/mock-upstream --timeout=3m
-kubectl apply -f hack/demo/otel-collector.yaml
-kubectl -n upstreams rollout status deploy/otel-collector --timeout=3m
 
 step "Leash (installed with $INSTALL)"
 if [[ $INSTALL == helm ]]; then

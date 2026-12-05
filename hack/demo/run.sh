@@ -402,17 +402,17 @@ pause
 title "18. Traces"
 say "The gateway sends an OpenTelemetry span for each request: who called, what was"
 say "decided, tokens and cost. An agent that sends a traceparent gets the gateway's"
-say "spans in its own trace. The demo's collector prints them to its log."
+say "spans in its own trace. Here the mock upstream receives the spans and logs them."
 TRACE_ID=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
 show "curl -H 'traceparent: 00-$TRACE_ID-…-01' \$GW/anthropic/v1/messages"
 http_call --max-time 10 "$GW/anthropic/v1/messages" \
   -H 'content-type: application/json' -H "traceparent: 00-$TRACE_ID-00f067aa0ba902b7-01" \
   -d '{"model":"claude-sonnet-4-5","max_tokens":8,"messages":[{"role":"user","content":"hi"}]}'
 collector_has_span() {
-  kubectl -n upstreams logs deploy/otel-collector --tail=-1 2>/dev/null |
-    grep -A12 "Trace ID *: $TRACE_ID" | grep 'Name *: model anthropic' >/dev/null
+  kubectl -n upstreams logs deploy/mock-upstream --tail=-1 2>/dev/null |
+    grep "otlp span trace=$TRACE_ID name=\"model anthropic\"" >/dev/null
 }
-eventually 60 "the collector received the gateway's span, in the agent's trace" collector_has_span
+eventually 60 "the gateway's span arrived over OTLP, in the agent's trace" collector_has_span
 audit_has_trace() {
   kubectl -n leash-system logs -l app.kubernetes.io/name=leash-gateway --tail=-1 --prefix=false 2>/dev/null |
     grep '"type":"leash.audit"' | grep "\"trace_id\":\"$TRACE_ID\"" >/dev/null

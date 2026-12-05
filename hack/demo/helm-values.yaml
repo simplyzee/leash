@@ -12,7 +12,8 @@ vault:
 gateway:
   usageFlushInterval: 2s
   tracing:
-    endpoint: http://otel-collector.upstreams.svc.cluster.local:4318
+    # The mock upstream logs the spans it receives (step 18).
+    endpoint: http://mock-upstream.upstreams.svc.cluster.local:8080
   approvalPollInterval: 1s
   slack:
     interactive: true

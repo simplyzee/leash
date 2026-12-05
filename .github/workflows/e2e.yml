@@ -55,7 +55,5 @@ jobs:
           kubectl -n leash-system logs deploy/leash-controller-manager --tail=300
           kubectl -n leash-system logs deploy/leash-gateway --tail=300
           kubectl -n upstreams logs deploy/mock-upstream --tail=100
-          kubectl -n upstreams logs deploy/otel-collector --tail=60
-          kubectl -n upstreams logs deploy/otel-collector --previous --tail=60
           kubectl -n vault logs vault-0 --tail=100
           kubectl get events -A --sort-by=.lastTimestamp | tail -80

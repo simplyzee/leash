@@ -16,6 +16,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
+	toolscache "k8s.io/client-go/tools/cache"
 	"k8s.io/client-go/tools/record"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
@@ -222,5 +223,62 @@ func TestTokenSweeperWithoutJWTIdentities(t *testing.T) {
 	}
 	if v.lookups != 0 {
 		t.Fatalf("looked up %d tokens with no JWT identities", v.lookups)
+	}
+}
+
+// fakeInformer hands the sweeper's handler to the test.
+type fakeInformer struct {
+	h toolscache.ResourceEventHandler
+}
+
+func (f *fakeInformer) AddEventHandler(h toolscache.ResourceEventHandler) (toolscache.ResourceEventHandlerRegistration, error) {
+	f.h = h
+	return nil, nil
+}
+
+// A pod that comes and goes between two sweeps is still known, from the
+// informer, so a token from its JWT is revoked at once rather than after the
+// grace period.
+func TestTokenSweeperPodBetweenSweeps(t *testing.T) {
+	ctx := context.Background()
+	scheme := runtime.NewScheme()
+	if err := clientgoscheme.AddToScheme(scheme); err != nil {
+		t.Fatal(err)
+	}
+	if err := leashv1alpha1.AddToScheme(scheme); err != nil {
+		t.Fatal(err)
+	}
+	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(sweeperIdentity("claude", AuthMethodJWT)).Build()
+	now := time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC)
+	v := &fakeTokens{tokens: map[string]vault.TokenInfo{}}
+	inf := &fakeInformer{}
+	s := &TokenSweeper{Client: c, Vault: v, Log: logr.Discard(), Grace: DefaultTokenGrace,
+		Pods: inf, Now: func() time.Time { return now }}
+
+	// The first sweep learns which ServiceAccounts to watch.
+	if err := s.watchPods(); err != nil || inf.h == nil {
+		t.Fatalf("watchPods: %v", err)
+	}
+	if err := s.Sweep(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	short := sweptPod("short", corev1.PodRunning)
+	short.Spec.ServiceAccountName = "claude"
+	other := sweptPod("other", corev1.PodRunning)
+	other.Spec.ServiceAccountName = "someone-else"
+	inf.h.OnAdd(short, false)
+	inf.h.OnDelete(toolscache.DeletedFinalStateUnknown{Key: "agents/pod-short", Obj: short})
+	inf.h.OnAdd(other, false)
+
+	v.add("a-short", "leash.agents.claude", "short", now)
+	if err := s.Sweep(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := v.takeRevoked(); len(got) != 1 || got[0] != "a-short" {
+		t.Fatalf("revoked %v, want [a-short]", got)
+	}
+	if s.wasSeen("other") {
+		t.Fatal("a pod of another ServiceAccount was recorded")
 	}
 }

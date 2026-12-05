@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	utilruntime "k8s.io/apimachinery/pkg/util/runtime"
 	"k8s.io/client-go/discovery"
@@ -187,7 +188,13 @@ func main() {
 	}
 
 	if vaultTokens != nil && vaultSweepInterval > 0 {
+		pods, err := mgr.GetCache().GetInformer(ctx, &corev1.Pod{})
+		if err != nil {
+			setupLog.Error(err, "unable to watch pods for the Vault token sweeper")
+			os.Exit(1)
+		}
 		if err := mgr.Add(&controller.TokenSweeper{
+			Pods:     pods,
 			Client:   mgr.GetClient(),
 			Vault:    vaultTokens,
 			Recorder: mgr.GetEventRecorderFor("leash"),

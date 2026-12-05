@@ -88,10 +88,27 @@ spec:
                   Vault issues the agents short-lived tokens through the Kubernetes auth method.
                   Leash manages a Vault ACL policy, an auth role and an identity entity for it.
                 properties:
+                  audience:
+                    description: |-
+                      Audience the agents' projected ServiceAccount tokens must be issued for,
+                      with authMethod jwt. Defaults to vault.
+                    maxLength: 253
+                    type: string
+                  authMethod:
+                    description: |-
+                      AuthMethod the agents log in with:
+                        - kubernetes (the default): Vault's Kubernetes auth method.
+                        - jwt: Vault's JWT auth method, validating the pods' projected
+                          ServiceAccount tokens. Each Vault token then records the pod it was
+                          issued to, and Leash revokes a pod's tokens once the pod exits.
+                    enum:
+                    - kubernetes
+                    - jwt
+                    type: string
                   authMount:
-                    default: kubernetes
-                    description: AuthMount is the path of the Kubernetes auth method
-                      the agents log in with.
+                    description: |-
+                      AuthMount is the path of the auth method the agents log in with. Defaults
+                      to kubernetes, or jwt with authMethod jwt.
                     pattern: ^[A-Za-z0-9_\-.]+(/[A-Za-z0-9_\-.]+)*$
                     type: string
                   revokeOnFreeze:
@@ -238,14 +255,17 @@ spec:
               vault:
                 description: Vault reports the managed Vault objects.
                 properties:
-                  authMount:
+                  authMethod:
                     description: |-
-                      AuthMount and Role the agents log in with:
+                      AuthMethod, AuthMount and Role the agents log in with:
                       vault write auth/<authMount>/login role=<role> jwt=<service account token>
                     type: string
+                  authMount:
+                    type: string
                   entityAlias:
-                    description: EntityAlias is <namespace>/<serviceAccountName> on
-                      the auth mount.
+                    description: |-
+                      EntityAlias is <namespace>/<serviceAccountName> on the auth mount, or
+                      system:serviceaccount:<namespace>:<serviceAccountName> with jwt.
                     type: string
                   entityID:
                     description: EntityID of the Vault identity entity the agents'

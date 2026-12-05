@@ -57,9 +57,19 @@ vaultc write auth/kubernetes/role/leash \
   bound_service_account_names=leash-controller-manager \
   bound_service_account_namespaces=leash-system \
   token_policies=leash token_ttl=1h >/dev/null
+# JWT auth for pod-bound tokens (vault.authMethod jwt): Vault checks the
+# ServiceAccount tokens against the cluster's OIDC discovery document, which
+# it fetches without credentials.
+vaultc auth enable jwt >/dev/null 2>&1 || true
+kubectl create clusterrolebinding leash-demo-oidc-reviewer \
+  --clusterrole=system:service-account-issuer-discovery --group=system:unauthenticated \
+  --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+issuer=$(kubectl get --raw /.well-known/openid-configuration | sed -E 's/.*"issuer":"([^"]+)".*/\1/')
+vaultc write auth/jwt/config oidc_discovery_url="$issuer" \
+  oidc_discovery_ca_pem=@/var/run/secrets/kubernetes.io/serviceaccount/ca.crt >/dev/null
 vaultc kv put secret/agents/claude/github-token value=ghp_demo_not_a_real_token >/dev/null
 vaultc kv put secret/payments/stripe-key value=sk_live_not_for_agents >/dev/null
-echo "Vault ready: kubernetes auth, Leash operator role, two secrets"
+echo "Vault ready: kubernetes and jwt auth, Leash operator role, two secrets"
 
 step "Mock model provider and MCP server"
 kubectl apply -f hack/demo/upstreams.yaml

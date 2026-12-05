@@ -32,14 +32,17 @@ spec:
 | `policyRef` | The AgentPolicy whose kill switch also freezes this identity. |
 | `vault.secretPaths` | Paths the agents may read. `*` and `+` globs are allowed; `sys/`, `auth/` and `identity/` are refused, and each must be under the operator's [Vault allowlist](vault.md#which-paths-identities-may-grant). |
 | `vault.ttl` | Token lifetime, from `1m` to `24h`. Default `15m`. |
-| `vault.authMount` | The Kubernetes auth mount. Default `kubernetes`. |
+| `vault.authMethod` | `kubernetes` (default) or `jwt`. With `jwt`, agents log in with a pod-bound token and Leash [revokes a pod's tokens when it exits](vault.md#tokens-that-end-with-their-pod). |
+| `vault.authMount` | The auth mount. Default `kubernetes`, or `jwt` with `authMethod: jwt`. |
+| `vault.audience` | With `authMethod: jwt`, the audience the pod's token must have. Default `vault`. |
 | `vault.revokeOnFreeze` | Lease prefixes to revoke on freeze. Each must be one of `secretPaths` or under one. |
 
 ## What Leash creates in Vault
 
-An ACL policy, a Kubernetes auth role and an entity, all named
+An ACL policy, an auth role (Kubernetes or JWT) and an entity, all named
 `leash.<namespace>.<name>`. Agents log in with that role. Freezing disables the
-entity, so their tokens are rejected at once.
+entity, so their tokens are rejected at once. With `authMethod: jwt`, a pod's
+tokens are also revoked when the pod exits.
 
 ## Warnings
 

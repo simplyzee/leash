@@ -198,11 +198,6 @@ func (c *Client) PutKubernetesRole(ctx context.Context, mount, name string, role
 	return err
 }
 
-// DeleteKubernetesRole deletes a Kubernetes auth role.
-func (c *Client) DeleteKubernetesRole(ctx context.Context, mount, name string) error {
-	return c.delete(ctx, "auth/"+mount+"/role/"+name)
-}
-
 // EnsureEntity returns the entity for aliasName on mount, creating the entity
 // (named name) and its alias if neither exists.
 func (c *Client) EnsureEntity(ctx context.Context, name, mount, aliasName string, metadata map[string]string) (Entity, error) {

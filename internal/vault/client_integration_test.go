@@ -91,7 +91,7 @@ func TestAgainstVault(t *testing.T) {
 	if err := c.DeleteEntity(ctx, e1.ID); err != nil {
 		t.Fatal(err)
 	}
-	if err := c.DeleteKubernetesRole(ctx, "kubernetes", name); err != nil {
+	if err := c.DeleteAuthRole(ctx, "kubernetes", name); err != nil {
 		t.Fatal(err)
 	}
 	if err := c.DeletePolicy(ctx, name); err != nil {

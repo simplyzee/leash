@@ -357,5 +357,42 @@ echo "  $BODY"
 kubectl -n agents patch agentpolicy claude-agent --type json -p '[{"op":"remove","path":"/spec/models/dailyCostBudget"}]' >/dev/null
 eventually 30 "without the cost budget, model calls work again" allowed_model_ok
 
+pause
+
+title "17. Vault tokens die with their pod"
+say "With vault.authMethod jwt the agent logs in with a pod-bound token, so each Vault"
+say "token records the pod it was issued to. When the pod exits, Leash revokes them."
+show "kubectl apply -f hack/demo/jwt-agent.yaml"
+kubectl apply -f hack/demo/jwt-agent.yaml >/dev/null
+jwt_identity_ready() { [[ $(kubectl -n agents get agentidentity token-agent -o jsonpath='{.status.vault.authMethod}') == jwt ]]; }
+eventually 60 "the identity has a JWT auth role" jwt_identity_ready
+kubectl -n agents wait --for=condition=Ready pod/token-agent --timeout=2m >/dev/null
+POD_JWT=$(kubectl -n agents exec token-agent -- cat /var/run/secrets/vault/token)
+jwt_login() { kubectl -n vault exec vault-0 -- vault write -field=token auth/jwt/login role=leash.agents.token-agent jwt="$POD_JWT" 2>/dev/null; }
+token_reads() { kubectl -n vault exec vault-0 -- env VAULT_TOKEN="$1" vault kv get secret/agents/claude/github-token >/dev/null 2>&1; }
+token_revoked() { ! token_reads "$1"; }
+show "vault write auth/jwt/login role=leash.agents.token-agent jwt=@/var/run/secrets/vault/token"
+POD_TOKEN=$(jwt_login)
+if [[ -n $POD_TOKEN ]] && token_reads "$POD_TOKEN"; then pass "the pod logged in and reads its secret"; else fail "JWT login failed"; fi
+
+show "kubectl -n agents delete pod token-agent"
+kubectl -n agents delete pod token-agent --wait=false >/dev/null
+eventually 60 "Leash revokes the pod's token once it exits" token_revoked "$POD_TOKEN"
+revoked_event() { kubectl -n agents get events --field-selector reason=VaultTokensRevoked -o name | grep -q .; }
+eventually 15 "the AgentIdentity has a VaultTokensRevoked event" revoked_event
+kubectl -n agents wait --for=delete pod/token-agent --timeout=1m >/dev/null 2>&1 || true
+
+say "Vault checks the pod's JWT offline, so a copy still logs in until it expires."
+say "Leash revokes anything it gets too:"
+LATE_TOKEN=$(jwt_login)
+if [[ -n $LATE_TOKEN ]]; then
+  eventually 60 "a token from a replayed JWT is revoked as well" token_revoked "$LATE_TOKEN"
+else
+  pass "Vault refused the replayed JWT"
+fi
+revoke_audit() { kubectl -n leash-system logs deploy/leash-controller-manager --tail=-1 | grep '"type":"leash.audit"' | grep -q '"action":"identity.revoke_tokens"'; }
+eventually 15 "the audit log records the revocation" revoke_audit
+kubectl delete -f hack/demo/jwt-agent.yaml --ignore-not-found >/dev/null
+
 printf '\n\033[1m%d passed, %d failed\033[0m\n' "$PASSED" "$FAILED"
 [[ $FAILED -eq 0 ]]

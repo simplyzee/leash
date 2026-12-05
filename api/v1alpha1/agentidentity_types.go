@@ -52,11 +52,26 @@ type PolicyReference struct {
 
 // VaultSpec configures the agents' Vault access.
 type VaultSpec struct {
-	// AuthMount is the path of the Kubernetes auth method the agents log in with.
+	// AuthMethod the agents log in with:
+	//   - kubernetes (the default): Vault's Kubernetes auth method.
+	//   - jwt: Vault's JWT auth method, validating the pods' projected
+	//     ServiceAccount tokens. Each Vault token then records the pod it was
+	//     issued to, and Leash revokes a pod's tokens once the pod exits.
 	// +optional
-	// +kubebuilder:default=kubernetes
+	// +kubebuilder:validation:Enum=kubernetes;jwt
+	AuthMethod string `json:"authMethod,omitempty"`
+
+	// AuthMount is the path of the auth method the agents log in with. Defaults
+	// to kubernetes, or jwt with authMethod jwt.
+	// +optional
 	// +kubebuilder:validation:Pattern=`^[A-Za-z0-9_\-.]+(/[A-Za-z0-9_\-.]+)*$`
 	AuthMount string `json:"authMount,omitempty"`
+
+	// Audience the agents' projected ServiceAccount tokens must be issued for,
+	// with authMethod jwt. Defaults to vault.
+	// +optional
+	// +kubebuilder:validation:MaxLength=253
+	Audience string `json:"audience,omitempty"`
 
 	// TTL of tokens issued to the agents, between 1m and 24h. Defaults to 15m.
 	// Tokens cannot be renewed past it, so agents must log in again.
@@ -96,10 +111,11 @@ type VaultSpec struct {
 
 // VaultStatus reports what Leash manages in Vault for this identity.
 type VaultStatus struct {
-	// AuthMount and Role the agents log in with:
+	// AuthMethod, AuthMount and Role the agents log in with:
 	// vault write auth/<authMount>/login role=<role> jwt=<service account token>
-	AuthMount string `json:"authMount,omitempty"`
-	Role      string `json:"role,omitempty"`
+	AuthMethod string `json:"authMethod,omitempty"`
+	AuthMount  string `json:"authMount,omitempty"`
+	Role       string `json:"role,omitempty"`
 
 	// Policy is the Vault ACL policy granting read on secretPaths.
 	Policy string `json:"policy,omitempty"`
@@ -107,7 +123,8 @@ type VaultStatus struct {
 	// EntityID of the Vault identity entity the agents' tokens belong to.
 	EntityID string `json:"entityID,omitempty"`
 
-	// EntityAlias is <namespace>/<serviceAccountName> on the auth mount.
+	// EntityAlias is <namespace>/<serviceAccountName> on the auth mount, or
+	// system:serviceaccount:<namespace>:<serviceAccountName> with jwt.
 	EntityAlias string `json:"entityAlias,omitempty"`
 
 	// EntityManaged is true when Leash created the entity, and so deletes it with

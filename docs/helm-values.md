@@ -44,6 +44,7 @@ helm install leash leash/leash -n leash-system --create-namespace \
 | `vault.authMount` | `kubernetes` | The mount the operator logs in with |
 | `vault.role` | `leash` | The role the operator logs in as |
 | `vault.allowedPaths` | `[]` | Vault paths AgentIdentities may grant, with `{namespace}`. **Required for Vault:** with none, AgentIdentities get no Vault access. See [Vault](vault.md#which-paths-identities-may-grant) |
+| `vault.tokenSweepInterval` | `30s` | How often the Vault tokens of exited agent pods are revoked. See [Vault](vault.md#tokens-that-end-with-their-pod). `"0"` disables |
 | `vault.extraEnv`, `extraVolumes`, `extraVolumeMounts` | `[]` | For `VAULT_CACERT`, `VAULT_NAMESPACE` and a CA bundle |
 
 ## Gateway

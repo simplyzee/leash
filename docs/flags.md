@@ -20,6 +20,7 @@ pass `extraArgs`.
 | `--vault-role` | `leash` | Ignored when `VAULT_TOKEN` is set |
 | `--vault-token-path` | the ServiceAccount token | |
 | `--vault-allowed-paths` | `""` | Comma-separated Vault paths AgentIdentities may grant: prefixes ending in `/` or exact paths, with `{namespace}`. Empty: no Vault access |
+| `--vault-token-sweep-interval` | `30s` | How often the Vault tokens of exited agent pods are revoked (identities with `vault.authMethod: jwt`). `0` disables |
 | `--agentrun-retention` | `168h` | How long a Completed AgentRun is kept |
 | `--audit-log` | `true` | Kill-switch changes as JSON lines on stdout |
 | `--leader-elect` | `false` | |

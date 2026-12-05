@@ -32,6 +32,7 @@ import (
 type fakeVault struct {
 	policies  map[string]string
 	roles     map[string]vault.KubernetesRole // "<mount>/<name>"
+	jwtRoles  map[string]vault.JWTRole        // "<mount>/<name>"
 	entities  map[string]*fakeEntity          // by id
 	nextID    int
 	failWith  error
@@ -53,7 +54,8 @@ type fakeEntity struct {
 }
 
 func newFakeVault() *fakeVault {
-	return &fakeVault{policies: map[string]string{}, roles: map[string]vault.KubernetesRole{}, entities: map[string]*fakeEntity{}}
+	return &fakeVault{policies: map[string]string{}, roles: map[string]vault.KubernetesRole{},
+		jwtRoles: map[string]vault.JWTRole{}, entities: map[string]*fakeEntity{}}
 }
 
 func (f *fakeVault) PutPolicy(_ context.Context, name, rules string) error {
@@ -74,8 +76,14 @@ func (f *fakeVault) PutKubernetesRole(_ context.Context, mount, name string, rol
 	return nil
 }
 
-func (f *fakeVault) DeleteKubernetesRole(_ context.Context, mount, name string) error {
+func (f *fakeVault) PutJWTRole(_ context.Context, mount, name string, role vault.JWTRole) error {
+	f.jwtRoles[mount+"/"+name] = role
+	return nil
+}
+
+func (f *fakeVault) DeleteAuthRole(_ context.Context, mount, name string) error {
 	delete(f.roles, mount+"/"+name)
+	delete(f.jwtRoles, mount+"/"+name)
 	return nil
 }
 
@@ -486,5 +494,44 @@ func TestLeasePrefixAllowed(t *testing.T) {
 		if got := LeasePrefixAllowed(paths, prefix); got != want {
 			t.Errorf("LeasePrefixAllowed(%q) = %v, want %v", prefix, got, want)
 		}
+	}
+}
+
+func TestIdentityJWTAuth(t *testing.T) {
+	v := newFakeVault()
+	id := newIdentity(func(id *leashv1alpha1.AgentIdentity) { id.Spec.Vault.AuthMethod = AuthMethodJWT })
+	r, c := newIdentityReconciler(t, v, id, newPolicy(nil))
+	reconcileIdentity(t, r, id)
+
+	const name = "leash.agents.claude"
+	got := getIdentity(t, c, id)
+	vs := got.Status.Vault
+	if vs == nil || vs.AuthMethod != AuthMethodJWT || vs.AuthMount != "jwt" ||
+		vs.EntityAlias != "system:serviceaccount:agents:claude-agent" {
+		t.Fatalf("status.vault = %#v", vs)
+	}
+	role, ok := v.jwtRoles["jwt/"+name]
+	if !ok || role.Subject != "system:serviceaccount:agents:claude-agent" || role.Audience != "vault" ||
+		role.TTL != 10*time.Minute || role.Policies[0] != name {
+		t.Fatalf("jwt role = %#v (found %v)", role, ok)
+	}
+	if len(v.roles) != 0 {
+		t.Fatalf("kubernetes roles = %v", v.roles)
+	}
+
+	// Switching back to Kubernetes auth moves the role.
+	got.Spec.Vault.AuthMethod = ""
+	if err := c.Update(context.Background(), got); err != nil {
+		t.Fatal(err)
+	}
+	reconcileIdentity(t, r, id)
+	if _, ok := v.jwtRoles["jwt/"+name]; ok {
+		t.Fatal("jwt role not removed")
+	}
+	if _, ok := v.roles["kubernetes/"+name]; !ok {
+		t.Fatal("kubernetes role not created")
+	}
+	if vs := getIdentity(t, c, id).Status.Vault; vs.AuthMethod != AuthMethodKubernetes || vs.EntityAlias != "agents/claude-agent" {
+		t.Fatalf("status.vault = %#v", vs)
 	}
 }

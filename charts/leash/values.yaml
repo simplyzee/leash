@@ -49,6 +49,9 @@ vault:
   # could otherwise grant themselves any secret Leash's Vault token can.
   # For example ["secret/data/agents/{namespace}/", "database/creds/{namespace}-"]
   allowedPaths: []
+  # -- How often Leash revokes the Vault tokens of exited agent pods, for
+  # AgentIdentities with vault.authMethod jwt. "0" disables.
+  tokenSweepInterval: 30s
   # -- Extra environment, for example VAULT_CACERT or VAULT_NAMESPACE.
   extraEnv: []
   # -- Volumes and mounts, for example a CA bundle.

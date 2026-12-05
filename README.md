@@ -288,7 +288,7 @@ replacing `plugins/leash.yaml` with the release's `kubectl-leash_<version>_krew.
 - [x] **M1:** `AgentPolicy` egress allowlist and kill switch (Cilium, with NetworkPolicy fallback)
 - [x] **M2:** `AgentIdentity`, scoped short-lived Vault tokens, Vault entity disabled when the agent is frozen
 - [x] Flag agent pods not running as their identity's ServiceAccount, and pods using it without guardrails
-- [ ] Revoke an agent's tokens when its pod exits
+- [x] Revoke an agent's Vault tokens when its pod exits (`spec.vault.authMethod: jwt`)
 - [x] **M3:** Leash gateway: model allowlist, daily token budgets, provider key injection, MCP tool gating, human approval via `ToolApproval` and Slack
 - [x] Gateway runs highly available: budgets and AgentRuns shared across replicas
 - [x] Approve and deny from Slack with buttons
@@ -298,4 +298,4 @@ replacing `plugins/leash.yaml` with the release's `kubectl-leash_<version>_krew.
 - [x] Freeze can also scale agents to zero (`spec.onFreeze.scaleToZero`) and restore them
 - [x] Freeze can revoke the agents' dynamic Vault credentials (`spec.vault.revokeOnFreeze`)
 - [x] Warn when other network policies widen an agent's egress (`EgressWidened` condition)
-- [ ] Security review before v1.0: a published threat model, static analysis, fuzzing and image scanning in CI ([#38](https://github.com/simplyzee/leash/issues/38))
+- [x] Security review before v1.0: a published threat model, static analysis, fuzzing and image scanning in CI ([#38](https://github.com/simplyzee/leash/issues/38))

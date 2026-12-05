@@ -63,6 +63,9 @@ spec:
             {{- with .Values.vault.allowedPaths }}
             - {{ printf "--vault-allowed-paths=%s" (join "," .) | quote }}
             {{- end }}
+            {{- with .Values.vault.tokenSweepInterval }}
+            - --vault-token-sweep-interval={{ . }}
+            {{- end }}
             {{- end }}
             {{- with .Values.controller.extraArgs }}
             {{- toYaml . | nindent 12 }}

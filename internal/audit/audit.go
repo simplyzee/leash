@@ -32,6 +32,8 @@ const (
 	ActionRestore     = "policy.restore"
 	// ActionRevokeLeases: the kill switch revoked an identity\'s Vault leases.
 	ActionRevokeLeases = "identity.revoke_leases"
+	// ActionRevokeTokens: Leash revoked the Vault tokens of an exited pod.
+	ActionRevokeTokens = "identity.revoke_tokens"
 )
 
 // Decisions.

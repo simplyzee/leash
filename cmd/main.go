@@ -48,6 +48,7 @@ func main() {
 		vaultRole            string
 		vaultTokenPath       string
 		vaultAllowedPaths    string
+		vaultSweepInterval   time.Duration
 		gatewayNamespace     string
 		gatewayLabel         string
 		gatewayPort          int
@@ -67,6 +68,8 @@ func main() {
 	flag.StringVar(&vaultTokenPath, "vault-token-path", vault.DefaultTokenPath, "ServiceAccount token Leash logs in to Vault with.")
 	flag.StringVar(&vaultAllowedPaths, "vault-allowed-paths", "",
 		"Comma-separated Vault paths AgentIdentities may grant: prefixes ending in / or exact paths, with {namespace} for the identity's namespace. Empty: AgentIdentities get no Vault access.")
+	flag.DurationVar(&vaultSweepInterval, "vault-token-sweep-interval", 30*time.Second,
+		"How often Leash revokes the Vault tokens of exited agent pods (AgentIdentities with vault.authMethod jwt). 0 disables.")
 	flag.StringVar(&gatewayNamespace, "gateway-namespace", "leash-system",
 		"Namespace of the Leash gateway. Policies with spec.models or spec.mcp are allowed egress to it. Empty disables.")
 	flag.StringVar(&gatewayLabel, "gateway-label", "app.kubernetes.io/name=leash-gateway", "Label (key=value) selecting the gateway pods.")
@@ -156,6 +159,7 @@ func main() {
 	}
 
 	var vaultClient controller.VaultClient
+	var vaultTokens controller.TokenVault
 	if vaultAddr != "" || os.Getenv("VAULT_ADDR") != "" {
 		vc, err := vault.New(vault.Config{Address: vaultAddr, AuthMount: vaultAuthMount, Role: vaultRole, TokenPath: vaultTokenPath})
 		if err != nil {
@@ -163,6 +167,7 @@ func main() {
 			os.Exit(1)
 		}
 		vaultClient = vc
+		vaultTokens = vc
 		setupLog.Info("Vault integration enabled", "address", vc.API().Address())
 	} else {
 		setupLog.Info("Vault integration disabled: AgentIdentities with spec.vault will report VaultNotConfigured")
@@ -179,6 +184,21 @@ func main() {
 	}).SetupWithManager(ctx, mgr); err != nil {
 		setupLog.Error(err, "unable to create controller", "controller", "AgentIdentity")
 		os.Exit(1)
+	}
+
+	if vaultTokens != nil && vaultSweepInterval > 0 {
+		if err := mgr.Add(&controller.TokenSweeper{
+			Client:   mgr.GetClient(),
+			Vault:    vaultTokens,
+			Recorder: mgr.GetEventRecorderFor("leash"),
+			Audit:    auditSink,
+			Log:      ctrl.Log.WithName("token-sweeper"),
+			Interval: vaultSweepInterval,
+			Grace:    controller.DefaultTokenGrace,
+		}); err != nil {
+			setupLog.Error(err, "unable to add the Vault token sweeper")
+			os.Exit(1)
+		}
 	}
 
 	if err := mgr.AddHealthzCheck("healthz", healthz.Ping); err != nil {

@@ -146,11 +146,17 @@ beyond its own.
   Vault policy and role it made.
 - **The kill switch disables the identity's Vault entity** and can revoke its
   leases.
+- **With `authMethod: jwt`, a pod's Vault tokens are revoked when it exits,**
+  so a token copied out of a finished pod stops working within the sweep
+  interval rather than at its TTL.
 
 **Limits:**
 - **Leash's own Vault token can write policies, so Leash is a Vault
   administrator in practice.** Protect its namespace, ServiceAccount and token
   like one.
+- **With Kubernetes auth, tokens outlive their pod** until the TTL runs out.
+  With JWT auth, a copied pod JWT can still log in until it expires; Leash
+  revokes those tokens at its next sweep, but they work in between.
 
 ## If Leash itself is compromised
 

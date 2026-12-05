@@ -12,7 +12,7 @@ For each identity Leash manages three Vault objects, all named
 | Object | Purpose |
 |---|---|
 | ACL policy | `read` on each path in `spec.vault.secretPaths` |
-| Kubernetes auth role | Bound to the agent ServiceAccount and namespace. Tokens last `spec.vault.ttl` (default 15m) and can't be renewed past it |
+| Auth role | Kubernetes auth (default) or [JWT auth](#tokens-that-end-with-their-pod), bound to the agent ServiceAccount and namespace. Tokens last `spec.vault.ttl` (default 15m) and can't be renewed past it |
 | Identity entity and alias | The entity the agents' tokens belong to. Disabled while the linked `AgentPolicy` is frozen |
 
 Disabling an entity makes Vault reject that entity's tokens on their next request,
@@ -142,6 +142,92 @@ egress:
     ports: [8200]
 ```
 
+## Tokens that end with their pod
+
+A Kubernetes auth login doesn't record which pod logged in, so a Vault token
+outlives the pod it was issued to until its TTL runs out. With
+`authMethod: jwt`, agents log in with a pod-bound ServiceAccount token
+instead. Each Vault token then carries the pod's name and UID, and Leash
+revokes a pod's tokens once it has finished, is being deleted, or is gone.
+
+```yaml
+spec:
+  vault:
+    authMethod: jwt
+    audience: vault          # default
+    secretPaths:
+    - secret/data/agents/claude/*
+```
+
+**Set up the JWT auth method** to trust the cluster's ServiceAccount issuer:
+
+```sh
+vault auth enable jwt
+vault write auth/jwt/config \
+  oidc_discovery_url="$(kubectl get --raw /.well-known/openid-configuration | jq -r .issuer)" \
+  oidc_discovery_ca_pem=@ca.crt
+```
+
+Vault fetches the discovery document without credentials. If your cluster
+doesn't serve it anonymously, either allow that
+(`kubectl create clusterrolebinding oidc-reviewer --clusterrole=system:service-account-issuer-discovery --group=system:unauthenticated`)
+or give Vault the keys directly with `jwt_validation_pubkeys` and `bound_issuer`.
+
+**Add to Leash's policy:**
+
+```hcl
+# Roles on the JWT mount
+path "auth/jwt/role/leash.*"         { capabilities = ["create", "read", "update", "delete"] }
+
+# Find and revoke the tokens of exited pods
+path "auth/token/accessors"          { capabilities = ["list", "sudo"] }
+path "auth/token/lookup-accessor"    { capabilities = ["update"] }
+path "auth/token/revoke-accessor"    { capabilities = ["update"] }
+```
+
+Listing accessors needs `sudo`, and lets Leash see the metadata of every
+token in its Vault namespace (not the tokens themselves). Leash only revokes
+tokens issued by its own JWT roles that name a pod.
+
+**Mount a pod-bound token** with the audience the role expects, and log in
+with it:
+
+```yaml
+spec:
+  serviceAccountName: claude-agent
+  containers:
+  - name: agent
+    volumeMounts:
+    - {name: vault-token, mountPath: /var/run/secrets/vault, readOnly: true}
+  volumes:
+  - name: vault-token
+    projected:
+      sources:
+      - serviceAccountToken: {path: token, audience: vault, expirationSeconds: 600}
+```
+
+```sh
+vault write auth/jwt/login role=leash.agents.claude-agent jwt=@/var/run/secrets/vault/token
+```
+
+The role only accepts tokens that name a pod, so the usual mounted
+ServiceAccount token (also pod-bound) works too if its audience matches.
+
+**How quickly.** Leash checks every `--vault-token-sweep-interval` (default
+30s; chart value `vault.tokenSweepInterval`). Tokens of a pod Leash saw
+running are revoked on the next check after it exits. A token naming a pod
+Leash has never seen is given two minutes first, so a new pod isn't caught
+before Leash's cache has it. Each revocation is an event on the identity
+(`VaultTokensRevoked`), an audit line (`identity.revoke_tokens`) and the
+metric `leash_vault_tokens_revoked_total`.
+
+**What it doesn't cover.** Vault checks the JWT itself, not with Kubernetes,
+so a copied JWT still logs in after its pod is gone, until the JWT expires
+(at least 10 minutes for projected tokens). Leash revokes those tokens on its
+next check too, but they work in between. Keep `expirationSeconds` short.
+Secrets already read, and dynamic credentials already issued, aren't taken
+back; see [revoking dynamic credentials](#revoking-dynamic-credentials).
+
 ## Kill switch
 
 ```sh
@@ -190,7 +276,7 @@ key behind each one. Until revocation succeeds the identity reports
 - **Existing entities.** If an agent logged in before the identity existed, Vault
   already made an entity for it. Leash adopts it (`status.vault.entityManaged: false`)
   and, on deletion, re-enables it rather than deleting it.
-- **Changing the ServiceAccount or auth mount** removes the old role and entity and
-  creates new ones.
+- **Changing the ServiceAccount, auth method or auth mount** removes the old role
+  and entity and creates new ones.
 - **Leash without Vault.** Identities with `spec.vault` report `Ready=False` with reason
   `VaultNotConfigured`. ServiceAccounts are still managed.

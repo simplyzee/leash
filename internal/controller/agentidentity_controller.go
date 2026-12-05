@@ -44,8 +44,7 @@ const (
 	// PolicyRefIndex indexes AgentIdentities by spec.policyRef.name.
 	PolicyRefIndex = ".spec.policyRef.name"
 
-	defaultVaultAuthMount = "kubernetes"
-	defaultVaultTTL       = 15 * time.Minute
+	defaultVaultTTL = 15 * time.Minute
 )
 
 // Identity condition and event reasons.
@@ -70,7 +69,8 @@ type VaultClient interface {
 	PutPolicy(ctx context.Context, name, rules string) error
 	DeletePolicy(ctx context.Context, name string) error
 	PutKubernetesRole(ctx context.Context, mount, name string, role vault.KubernetesRole) error
-	DeleteKubernetesRole(ctx context.Context, mount, name string) error
+	PutJWTRole(ctx context.Context, mount, name string, role vault.JWTRole) error
+	DeleteAuthRole(ctx context.Context, mount, name string) error
 	EnsureEntity(ctx context.Context, name, mount, aliasName string, metadata map[string]string) (vault.Entity, error)
 	SetEntityDisabled(ctx context.Context, id string, disabled bool) error
 	DeleteEntity(ctx context.Context, id string) error
@@ -134,10 +134,33 @@ func VaultObjectName(id *leashv1alpha1.AgentIdentity) string {
 	return "leash." + id.Namespace + "." + id.Name
 }
 
-// VaultEntityAlias is the alias Vault's Kubernetes auth method gives the agents'
-// logins when alias_name_source is serviceaccount_name.
+// Vault auth methods an identity can use.
+const (
+	AuthMethodKubernetes = "kubernetes"
+	AuthMethodJWT        = "jwt"
+	defaultJWTAudience   = "vault"
+)
+
+// VaultAuthMethod is the identity's auth method, kubernetes by default.
+func VaultAuthMethod(id *leashv1alpha1.AgentIdentity) string {
+	if id.Spec.Vault != nil && id.Spec.Vault.AuthMethod == AuthMethodJWT {
+		return AuthMethodJWT
+	}
+	return AuthMethodKubernetes
+}
+
+// VaultEntityAlias is the alias Vault gives the agents' logins: with the
+// Kubernetes auth method (alias_name_source serviceaccount_name)
+// <namespace>/<serviceaccount>, and with JWT the token's subject.
 func VaultEntityAlias(id *leashv1alpha1.AgentIdentity) string {
+	if VaultAuthMethod(id) == AuthMethodJWT {
+		return serviceAccountSubject(id)
+	}
 	return id.Namespace + "/" + id.Spec.ServiceAccountName
+}
+
+func serviceAccountSubject(id *leashv1alpha1.AgentIdentity) string {
+	return "system:serviceaccount:" + id.Namespace + ":" + id.Spec.ServiceAccountName
 }
 
 var leasePrefixRE = regexp.MustCompile(`^[A-Za-z0-9_\-.]+(/[A-Za-z0-9_\-.]+)+$`)
@@ -424,9 +447,10 @@ func (r *AgentIdentityReconciler) policyFrozen(ctx context.Context, id *leashv1a
 func (r *AgentIdentityReconciler) syncVault(ctx context.Context, id *leashv1alpha1.AgentIdentity, frozen bool) error {
 	spec := id.Spec.Vault
 	name := VaultObjectName(id)
+	method := VaultAuthMethod(id)
 	mount := spec.AuthMount
 	if mount == "" {
-		mount = defaultVaultAuthMount
+		mount = method
 	}
 	ttl := defaultVaultTTL
 	if spec.TTL != nil {
@@ -435,7 +459,7 @@ func (r *AgentIdentityReconciler) syncVault(ctx context.Context, id *leashv1alph
 	alias := VaultEntityAlias(id)
 
 	// The mount or ServiceAccount changed: remove the old role and entity first.
-	if prev := id.Status.Vault; prev != nil && (prev.AuthMount != mount || prev.EntityAlias != alias) {
+	if prev := id.Status.Vault; prev != nil && (prev.AuthMount != mount || prev.EntityAlias != alias || prevMethod(prev) != method) {
 		if err := r.cleanupVault(ctx, id); err != nil {
 			return err
 		}
@@ -445,12 +469,27 @@ func (r *AgentIdentityReconciler) syncVault(ctx context.Context, id *leashv1alph
 	if err := r.Vault.PutPolicy(ctx, name, VaultPolicyHCL(id)); err != nil {
 		return err
 	}
-	if err := r.Vault.PutKubernetesRole(ctx, mount, name, vault.KubernetesRole{
-		ServiceAccountNames: []string{id.Spec.ServiceAccountName},
-		Namespaces:          []string{id.Namespace},
-		Policies:            []string{name},
-		TTL:                 ttl,
-	}); err != nil {
+	var err error
+	if method == AuthMethodJWT {
+		audience := spec.Audience
+		if audience == "" {
+			audience = defaultJWTAudience
+		}
+		err = r.Vault.PutJWTRole(ctx, mount, name, vault.JWTRole{
+			Subject:  serviceAccountSubject(id),
+			Audience: audience,
+			Policies: []string{name},
+			TTL:      ttl,
+		})
+	} else {
+		err = r.Vault.PutKubernetesRole(ctx, mount, name, vault.KubernetesRole{
+			ServiceAccountNames: []string{id.Spec.ServiceAccountName},
+			Namespaces:          []string{id.Namespace},
+			Policies:            []string{name},
+			TTL:                 ttl,
+		})
+	}
+	if err != nil {
 		return err
 	}
 	entity, err := r.Vault.EnsureEntity(ctx, name, mount, alias, map[string]string{
@@ -465,6 +504,7 @@ func (r *AgentIdentityReconciler) syncVault(ctx context.Context, id *leashv1alph
 	}
 
 	id.Status.Vault = &leashv1alpha1.VaultStatus{
+		AuthMethod:    method,
 		AuthMount:     mount,
 		Role:          name,
 		Policy:        name,
@@ -481,7 +521,7 @@ func (r *AgentIdentityReconciler) cleanupVault(ctx context.Context, id *leashv1a
 	if v == nil || r.Vault == nil {
 		return nil
 	}
-	if err := r.Vault.DeleteKubernetesRole(ctx, v.AuthMount, v.Role); err != nil {
+	if err := r.Vault.DeleteAuthRole(ctx, v.AuthMount, v.Role); err != nil {
 		return err
 	}
 	if err := r.Vault.DeletePolicy(ctx, v.Policy); err != nil {
@@ -568,4 +608,13 @@ func hasDotSegment(p string) bool {
 		}
 	}
 	return false
+}
+
+// prevMethod is the auth method recorded in status; identities from before
+// authMethod existed used Kubernetes auth.
+func prevMethod(v *leashv1alpha1.VaultStatus) string {
+	if v.AuthMethod == "" {
+		return AuthMethodKubernetes
+	}
+	return v.AuthMethod
 }

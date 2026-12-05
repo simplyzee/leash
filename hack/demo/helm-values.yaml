@@ -8,6 +8,7 @@ vault:
   address: http://vault.vault.svc.cluster.local:8200
   role: leash
   allowedPaths: ["secret/data/agents/"]
+  tokenSweepInterval: 5s
 gateway:
   usageFlushInterval: 2s
   approvalPollInterval: 1s

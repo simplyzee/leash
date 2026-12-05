@@ -24,6 +24,9 @@ patches:
     - op: add
       path: /spec/template/spec/containers/0/args/-
       value: --vault-allowed-paths=secret/data/agents/
+    - op: add
+      path: /spec/template/spec/containers/0/args/-
+      value: --vault-token-sweep-interval=5s
 - target:
     kind: Deployment
     name: leash-gateway

@@ -1,0 +1,47 @@
+# Step 17: an agent whose Vault tokens are tied to its pod. It logs in with a
+# projected ServiceAccount token (audience vault), which names the pod, and
+# Leash revokes the pod's Vault tokens when it exits.
+apiVersion: leash.simplyzee.dev/v1alpha1
+kind: AgentIdentity
+metadata:
+  name: token-agent
+  namespace: agents
+spec:
+  serviceAccountName: token-agent
+  policyRef:
+    name: claude-agent
+  vault:
+    authMethod: jwt
+    ttl: 10m
+    secretPaths:
+    - secret/data/agents/claude/*
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: token-agent
+  namespace: agents
+spec:
+  serviceAccountName: token-agent   # created by the AgentIdentity
+  automountServiceAccountToken: false
+  terminationGracePeriodSeconds: 1
+  containers:
+  - name: agent
+    image: curlimages/curl:8.10.1
+    command: ["sleep", "infinity"]
+    securityContext:
+      allowPrivilegeEscalation: false
+      runAsNonRoot: true
+      runAsUser: 100
+    volumeMounts:
+    - name: vault-token
+      mountPath: /var/run/secrets/vault
+      readOnly: true
+  volumes:
+  - name: vault-token
+    projected:
+      sources:
+      - serviceAccountToken:
+          path: token
+          audience: vault
+          expirationSeconds: 600

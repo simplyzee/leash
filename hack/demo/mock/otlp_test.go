@@ -39,3 +39,14 @@ func TestDecodeSpans(t *testing.T) {
 		t.Fatal("truncated input decoded")
 	}
 }
+
+func TestDecodeSpansRefusesHugeLength(t *testing.T) {
+	// Field 1, length-delimited, with a length far past the input.
+	huge := append([]byte{1<<3 | 2}, binary.AppendUvarint(nil, 1<<62)...)
+	if _, err := decodeSpans(huge); err == nil {
+		t.Fatal("a length past the input was accepted")
+	}
+	if _, err := decodeSpans(append(field(1, nil), 1<<3|2, 0x05, 'a')); err == nil {
+		t.Fatal("a truncated field was accepted")
+	}
+}

@@ -54,20 +54,20 @@ type otlpSpan struct {
 // Span.name(5).
 func decodeSpans(req []byte) ([]otlpSpan, error) {
 	var out []otlpSpan
-	err := eachField(req, func(n int, rs []byte) error {
+	err := eachField(req, func(n uint64, rs []byte) error {
 		if n != 1 {
 			return nil
 		}
-		return eachField(rs, func(n int, ss []byte) error {
+		return eachField(rs, func(n uint64, ss []byte) error {
 			if n != 2 {
 				return nil
 			}
-			return eachField(ss, func(n int, sp []byte) error {
+			return eachField(ss, func(n uint64, sp []byte) error {
 				if n != 2 {
 					return nil
 				}
 				var s otlpSpan
-				if err := eachField(sp, func(n int, v []byte) error {
+				if err := eachField(sp, func(n uint64, v []byte) error {
 					switch n {
 					case 1:
 						s.traceID = v
@@ -90,14 +90,14 @@ var errProto = errors.New("malformed protobuf")
 
 // eachField calls fn with each length-delimited field; other wire types are
 // skipped.
-func eachField(b []byte, fn func(num int, v []byte) error) error {
+func eachField(b []byte, fn func(num uint64, v []byte) error) error {
 	for len(b) > 0 {
 		key, n := uvarint(b)
 		if n <= 0 {
 			return errProto
 		}
 		b = b[n:]
-		num, typ := int(key>>3), key&7
+		num, typ := key>>3, key&7
 		switch typ {
 		case 0: // varint
 			_, n = uvarint(b)
@@ -116,12 +116,12 @@ func eachField(b []byte, fn func(num int, v []byte) error) error {
 			}
 			b = b[4:]
 		case 2: // length-delimited
-			l, n := uvarint(b)
-			if n <= 0 || l > uint64(len(b)-n) {
+			l, n := length(b)
+			if n <= 0 {
 				return errProto
 			}
-			v := b[n : n+int(l)]
-			b = b[n+int(l):]
+			v := b[n : n+l]
+			b = b[n+l:]
 			if err := fn(num, v); err != nil {
 				return err
 			}
@@ -138,6 +138,23 @@ func uvarint(b []byte) (uint64, int) {
 		x |= uint64(b[i]&0x7f) << (7 * i)
 		if b[i] < 0x80 {
 			return x, i + 1
+		}
+	}
+	return 0, 0
+}
+
+// length reads a length varint and checks it fits in what follows. It
+// returns the length and the varint's size, or 0, 0. Read as an int from the
+// start, so a huge length is refused without converting from uint64.
+func length(b []byte) (int, int) {
+	l := 0
+	for i := 0; i < len(b) && i < 4; i++ { // 4 varint bytes: up to 256 MiB
+		l |= int(b[i]&0x7f) << (7 * i)
+		if b[i] < 0x80 {
+			if l > len(b)-(i+1) {
+				return 0, 0
+			}
+			return l, i + 1
 		}
 	}
 	return 0, 0

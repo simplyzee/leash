@@ -216,9 +216,10 @@ ServiceAccount token (also pod-bound) works too if its audience matches.
 **How quickly.** Leash checks every `--vault-token-sweep-interval` (default
 30s; chart value `vault.tokenSweepInterval`). Tokens of a pod are revoked on
 the next check after it exits, and so are tokens from its JWT replayed later.
-A token naming a pod Leash has never seen is given two minutes first, so a new
-pod isn't caught before Leash's cache has it. That also covers pods that came
-and went between two checks, or while no Leash replica was leader. Each revocation is an event on the identity
+Leash learns about pods from its watch on them, so it knows pods that came and
+went between two checks too. A token naming a pod Leash has never seen is given
+two minutes first, so a new pod isn't caught before Leash's cache has it; that
+also covers pods that exited while no Leash replica was leader. Each revocation is an event on the identity
 (`VaultTokensRevoked`), an audit line (`identity.revoke_tokens`) and the
 metric `leash_vault_tokens_revoked_total`.
 

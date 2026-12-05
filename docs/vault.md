@@ -217,7 +217,8 @@ ServiceAccount token (also pod-bound) works too if its audience matches.
 30s; chart value `vault.tokenSweepInterval`). Tokens of a pod Leash saw
 running are revoked on the next check after it exits. A token naming a pod
 Leash has never seen is given two minutes first, so a new pod isn't caught
-before Leash's cache has it. Each revocation is an event on the identity
+before Leash's cache has it. (That includes pods that exited while no Leash
+replica was leader.) Each revocation is an event on the identity
 (`VaultTokensRevoked`), an audit line (`identity.revoke_tokens`) and the
 metric `leash_vault_tokens_revoked_total`.
 

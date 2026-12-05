@@ -149,6 +149,18 @@ func TestTokenSweeper(t *testing.T) {
 		t.Fatalf("after delete revoked %v, want [a-leaving]", got)
 	}
 
+	// The deleted pod's JWT replayed: the new token goes at once too.
+	if err := s.Sweep(ctx); err != nil {
+		t.Fatal(err)
+	}
+	v.add("a-replayed", "leash.agents.claude", "leaving", now)
+	if err := s.Sweep(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := v.takeRevoked(); len(got) != 1 || got[0] != "a-replayed" {
+		t.Fatalf("replayed JWT revoked %v, want [a-replayed]", got)
+	}
+
 	// A pod that is being deleted counts as exited.
 	p := &corev1.Pod{}
 	if err := c.Get(ctx, client.ObjectKey{Namespace: "agents", Name: "pod-running"}, p); err != nil {

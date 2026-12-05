@@ -37,6 +37,10 @@ const ReasonTokensRevoked = "VaultTokensRevoked"
 // kept, so a pod that logs in before the pod cache sees it isn't revoked.
 const DefaultTokenGrace = 2 * time.Minute
 
+// forgetPodsAfter is how long a pod is remembered after it was last seen
+// running: longer than a projected ServiceAccount token can be valid for.
+const forgetPodsAfter = 48 * time.Hour
+
 var tokensRevoked = prometheus.NewCounterVec(prometheus.CounterOpts{
 	Name: "leash_vault_tokens_revoked_total",
 	Help: "Vault tokens revoked because their agent pod exited.",
@@ -61,8 +65,10 @@ type TokenSweeper struct {
 
 	// tokens caches lookups by accessor, so each token is looked up once.
 	tokens map[string]vault.TokenInfo
-	// seen records pods seen running: one that disappears has exited.
-	seen map[types.UID]bool
+	// seen records when pods were last seen running: one that disappears has
+	// exited. Kept for forgetPodsAfter, so a pod's JWT replayed after it's gone
+	// is still recognised.
+	seen map[types.UID]time.Time
 }
 
 // NeedLeaderElection makes the sweeper run on the leader only.
@@ -93,7 +99,7 @@ type jwtIdentity struct {
 func (s *TokenSweeper) Sweep(ctx context.Context) error {
 	if s.tokens == nil {
 		s.tokens = map[string]vault.TokenInfo{}
-		s.seen = map[types.UID]bool{}
+		s.seen = map[types.UID]time.Time{}
 	}
 	now := time.Now()
 	if s.Now != nil {
@@ -133,7 +139,7 @@ func (s *TokenSweeper) Sweep(ctx context.Context) error {
 			p := &pl.Items[i]
 			pods[p.UID] = p
 			if !podExited(p) {
-				s.seen[p.UID] = true
+				s.seen[p.UID] = now
 			}
 		}
 	}
@@ -184,7 +190,7 @@ func (s *TokenSweeper) Sweep(ctx context.Context) error {
 		switch {
 		case p != nil && podExited(p):
 			why = "exited"
-		case p == nil && s.seen[uid]:
+		case p == nil && !s.seen[uid].IsZero():
 			why = "deleted"
 		case p == nil && !info.Created.IsZero() && now.Sub(info.Created) > s.Grace:
 			why = "not found"
@@ -221,19 +227,10 @@ func (s *TokenSweeper) Sweep(ctx context.Context) error {
 		}
 	}
 
-	// Forget pods that are gone and have no tokens left.
-	for uid := range s.seen {
-		if pods[uid] == nil {
-			still := false
-			for _, info := range s.tokens {
-				if types.UID(info.Meta[vault.MetaPodUID]) == uid {
-					still = true
-					break
-				}
-			}
-			if !still {
-				delete(s.seen, uid)
-			}
+	// Forget pods long gone: any JWT they had has expired by now.
+	for uid, last := range s.seen {
+		if now.Sub(last) > forgetPodsAfter {
+			delete(s.seen, uid)
 		}
 	}
 	return errors.Join(errs...)

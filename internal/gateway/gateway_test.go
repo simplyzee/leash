@@ -151,12 +151,14 @@ mcpServers:
   github:
     url: %s/mcp
 `, providerURL, providerURL, mcpURL)
-	cfg, err := ParseConfig([]byte(yaml), func(k string) string {
-		if k == "ANTHROPIC_API_KEY" {
-			return "sk-gateway"
-		}
-		return ""
-	})
+	return newHarnessWithConfig(t, policy, yaml, map[string]string{"ANTHROPIC_API_KEY": "sk-gateway"})
+}
+
+// newHarnessWithConfig runs a gateway with the given config, reading
+// credentials from env.
+func newHarnessWithConfig(t *testing.T, policy *leashv1alpha1.AgentPolicy, yaml string, env map[string]string) *harness {
+	t.Helper()
+	cfg, err := ParseConfig([]byte(yaml), func(k string) string { return env[k] })
 	if err != nil {
 		t.Fatal(err)
 	}

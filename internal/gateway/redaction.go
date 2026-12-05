@@ -6,6 +6,7 @@ package gateway
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -101,7 +102,7 @@ func (s *Server) redactResponse(resp *http.Response, red *redact.Redactor, rewri
 }
 
 // noteRedaction records what redaction found in one response.
-func (s *Server) noteRedaction(c *Caller, server, tool string, res redact.Result) {
+func (s *Server) noteRedaction(ctx context.Context, c *Caller, server, tool string, res redact.Result) {
 	decision := audit.Redacted
 	if res.Withheld != "" {
 		decision = audit.Withheld
@@ -111,7 +112,7 @@ func (s *Server) noteRedaction(c *Caller, server, tool string, res redact.Result
 			s.Metrics.Redactions.WithLabelValues(c.Pod.Namespace, c.Policy.Name, d).Add(float64(n))
 		}
 	}
-	s.record(c, audit.Event{
+	s.record(ctx, c, audit.Event{
 		Action: audit.ActionMCPRedact, Decision: decision, Server: server, Tool: tool,
 		Redactions: res.Counts, Reason: res.Withheld,
 	})

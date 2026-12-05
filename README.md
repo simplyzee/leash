@@ -137,6 +137,9 @@ Every decision (model call, token usage, tool call, refusal, approval, freeze) i
 also written as one JSON line with `"type":"leash.audit"`, ready for Loki or any
 log pipeline. The chart can ship a Grafana dashboard
 (`--set audit.grafanaDashboard.enabled=true`). See [docs/audit.md](docs/audit.md).
+With `gateway.tracing.endpoint` set, the gateway also sends OpenTelemetry spans
+for each model call, tool call and approval, joining the agent's own trace when
+it sends a `traceparent`. See [docs/tracing.md](docs/tracing.md).
 
 ## kubectl leash
 
@@ -302,7 +305,7 @@ replacing `plugins/leash.yaml` with the release's `kubectl-leash_<version>_krew.
 
 **Next, v0.9: see it and use more models**
 
-- [ ] OpenTelemetry tracing for gateway model and tool calls ([#58](https://github.com/simplyzee/leash/issues/58))
+- [x] OpenTelemetry tracing for gateway model and tool calls ([#58](https://github.com/simplyzee/leash/issues/58))
 - [ ] Gateway providers: Google Gemini ([#59](https://github.com/simplyzee/leash/issues/59)), Amazon Bedrock ([#60](https://github.com/simplyzee/leash/issues/60)), Azure OpenAI deployments ([#61](https://github.com/simplyzee/leash/issues/61))
 - [ ] `kubectl leash version` and `-o json|yaml` ([#22](https://github.com/simplyzee/leash/issues/22), [#23](https://github.com/simplyzee/leash/issues/23))
 - [ ] Node-local DNS caches ([#25](https://github.com/simplyzee/leash/issues/25)) and tested on EKS, GKE and AKS ([#27](https://github.com/simplyzee/leash/issues/27))

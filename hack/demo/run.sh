@@ -397,5 +397,27 @@ revoke_audit() { kubectl -n leash-system logs deploy/leash-controller-manager --
 eventually 15 "the audit log records the revocation" revoke_audit
 kubectl delete -f hack/demo/jwt-agent.yaml --ignore-not-found >/dev/null
 
+pause
+
+title "18. Traces"
+say "The gateway sends an OpenTelemetry span for each request: who called, what was"
+say "decided, tokens and cost. An agent that sends a traceparent gets the gateway's"
+say "spans in its own trace. The demo's collector prints them to its log."
+TRACE_ID=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
+show "curl -H 'traceparent: 00-$TRACE_ID-…-01' \$GW/anthropic/v1/messages"
+http_call --max-time 10 "$GW/anthropic/v1/messages" \
+  -H 'content-type: application/json' -H "traceparent: 00-$TRACE_ID-00f067aa0ba902b7-01" \
+  -d '{"model":"claude-sonnet-4-5","max_tokens":8,"messages":[{"role":"user","content":"hi"}]}'
+collector_has_span() {
+  kubectl -n upstreams logs deploy/otel-collector --tail=-1 2>/dev/null |
+    grep -A12 "Trace ID *: $TRACE_ID" | grep -q 'Name *: model anthropic'
+}
+eventually 60 "the collector received the gateway's span, in the agent's trace" collector_has_span
+audit_has_trace() {
+  kubectl -n leash-system logs -l app.kubernetes.io/name=leash-gateway --tail=-1 --prefix=false 2>/dev/null |
+    grep '"type":"leash.audit"' | grep -q "\"trace_id\":\"$TRACE_ID\""
+}
+eventually 15 "the audit line carries the trace ID" audit_has_trace
+
 printf '\n\033[1m%d passed, %d failed\033[0m\n' "$PASSED" "$FAILED"
 [[ $FAILED -eq 0 ]]

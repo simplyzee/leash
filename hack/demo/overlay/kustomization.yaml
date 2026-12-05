@@ -40,3 +40,6 @@ patches:
     - op: replace
       path: /spec/template/spec/volumes/0/configMap/name
       value: leash-demo-gateway-config
+    - op: add
+      path: /spec/template/spec/containers/0/env/-
+      value: {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://otel-collector.upstreams.svc.cluster.local:4318"}

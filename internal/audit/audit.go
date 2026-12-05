@@ -84,6 +84,10 @@ type Event struct {
 	// CostMicros is what a model call cost, in millionths of a US dollar,
 	// when the gateway has a price for the model.
 	CostMicros int64 `json:"cost_micros,omitempty"`
+
+	// TraceID links the line to the gateway's trace of the request, when
+	// tracing is on.
+	TraceID string `json:"trace_id,omitempty"`
 }
 
 // Sink receives audit events.

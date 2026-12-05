@@ -67,6 +67,7 @@ export default defineConfig({
           { slug: 'docs/redaction' },
           { slug: 'docs/vault' },
           { slug: 'docs/audit' },
+          { slug: 'docs/tracing' },
           { slug: 'docs/kubectl-leash' },
         ] },
         { label: 'Reference', items: [

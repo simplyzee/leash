@@ -66,6 +66,8 @@ helm install leash leash/leash -n leash-system --create-namespace \
 | `gateway.credentials.existingSecret` | `""` | Recommended: a Secret with provider keys and Slack settings |
 | `gateway.credentials.values` | `{}` | Or let the chart make the Secret |
 | `gateway.service.type` | `ClusterIP` | |
+| `gateway.tracing.endpoint` | `""` | OTLP/HTTP endpoint for [traces](tracing.md). Empty: tracing off |
+| `gateway.tracing.sampler`, `samplerArg` | `""` | `OTEL_TRACES_SAMPLER` and its argument. Empty: trace every request |
 | `gateway.extraArgs`, `extraEnv` | `[]` | |
 | `gateway.resources` | 50m CPU, 128Mi request, 512Mi limit | |
 

@@ -38,6 +38,7 @@ import (
 	"github.com/simplyzee/leash/internal/audit"
 	"github.com/simplyzee/leash/internal/gateway"
 	"github.com/simplyzee/leash/internal/ratelimit"
+	"github.com/simplyzee/leash/internal/tracing"
 )
 
 var (
@@ -91,6 +92,22 @@ func main() {
 	}
 
 	ctx := ctrl.SetupSignalHandler()
+
+	tracingOn, stopTracing, err := tracing.Setup(ctx, "leash-gateway")
+	if err != nil {
+		setupLog.Error(err, "setting up tracing")
+		os.Exit(1)
+	}
+	if tracingOn {
+		setupLog.Info("tracing enabled")
+		defer func() {
+			shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			if err := stopTracing(shutdownCtx); err != nil {
+				setupLog.Error(err, "flushing traces")
+			}
+		}()
+	}
 	mgr, err := ctrl.NewManager(ctrl.GetConfigOrDie(), ctrl.Options{
 		Scheme:                 scheme,
 		Metrics:                metricsserver.Options{BindAddress: metricsAddr},

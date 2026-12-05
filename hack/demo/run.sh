@@ -222,9 +222,9 @@ eventually 45 "AgentRun $POD counts model calls, tool calls, refusals and approv
 show "kubectl -n agents get agentruns"
 kubectl -n agents get agentruns
 gateway_logs() { kubectl -n leash-system logs -l app.kubernetes.io/component=gateway --tail=-1 --max-log-requests=10; }
-gateway_audit() { gateway_logs | grep '"type":"leash.audit"' | grep -q '"tool":"delete_repo"'; }
+gateway_audit() { gateway_logs | grep '"type":"leash.audit"' | grep '"tool":"delete_repo"' >/dev/null; }
 eventually 15 "gateway audit log records the refused delete_repo call" gateway_audit
-operator_audit() { kubectl -n leash-system logs deploy/leash-controller-manager --tail=-1 | grep '"type":"leash.audit"' | grep -q '"action":"policy.freeze"'; }
+operator_audit() { kubectl -n leash-system logs deploy/leash-controller-manager --tail=-1 | grep '"type":"leash.audit"' | grep '"action":"policy.freeze"' >/dev/null; }
 eventually 15 "operator audit log records the freeze" operator_audit
 show "kubectl -n leash-system logs -l app.kubernetes.io/component=gateway | grep leash.audit | tail -3"
 gateway_logs | grep '"type":"leash.audit"' | tail -3
@@ -305,7 +305,7 @@ sleep 3 # let the replicas exchange counts at least once
 limited() { model_call claude-sonnet-4-5 5; code_is 429 && body_has "rate limit of 3 model requests a minute"; }
 eventually 60 "a model call over the limit gets 429" limited
 echo "  $BODY"
-peers_trusted() { ! gateway_logs | grep -q 'refused rate limit counts'; }
+peers_trusted() { ! gateway_logs | grep 'refused rate limit counts' >/dev/null; }
 if peers_trusted; then pass "replicas accept each other's counts (TokenReview)"; else fail "a replica refused another's counts"; fi
 rate_status() { [[ $(kubectl -n agents get agentpolicy claude-agent -o jsonpath='{.status.rateLimited.limit}') == modelRequestsPerMinute ]]; }
 eventually 30 "AgentPolicy status records the limit" rate_status
@@ -321,11 +321,11 @@ show "tools/call create_issue"
 mcp_call '{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"create_issue","arguments":{"title":"flaky test"}}}'
 echo "  $BODY"
 if body_has '[REDACTED github-token]' && ! body_has 'ghp_'; then pass "the token never reaches the agent"; else fail "create_issue: HTTP $CODE $BODY"; fi
-redact_audit() { gateway_logs | grep '"action":"mcp.redact"' | grep -q '"github-token":1'; }
+redact_audit() { gateway_logs | grep '"action":"mcp.redact"' | grep '"github-token":1' >/dev/null; }
 eventually 15 "audit log records the redaction, without the token" redact_audit
-if gateway_logs | grep '"type":"leash.audit"' | grep -q 'ghp_'; then fail "the token is in the audit log"; else pass "the token isn't in the audit log"; fi
+if gateway_logs | grep '"type":"leash.audit"' | grep 'ghp_' >/dev/null; then fail "the token is in the audit log"; else pass "the token isn't in the audit log"; fi
 # Step 12 replaced the agent pod, so check every AgentRun rather than one pod's.
-run_redactions() { kubectl -n agents get agentruns -o jsonpath='{range .items[*]}{.status.redactions}{"\n"}{end}' | grep -qE '^[1-9]'; }
+run_redactions() { kubectl -n agents get agentruns -o jsonpath='{range .items[*]}{.status.redactions}{"\n"}{end}' | grep -E '^[1-9]' >/dev/null; }
 eventually 45 "AgentRun counts the redaction" run_redactions
 
 pause
@@ -336,7 +336,7 @@ say "tokens, so every call so far has a cost. claude-haiku-* has no price."
 spend_counted() { [[ -n $(kubectl -n agents get agentpolicy claude-agent -o jsonpath='{.status.usage.cost}') ]]; }
 eventually 30 "today's spend is in status.usage.cost" spend_counted
 echo "  \$$(kubectl -n agents get agentpolicy claude-agent -o jsonpath='{.status.usage.cost}') spent today"
-run_cost() { kubectl -n agents get agentruns -o jsonpath='{range .items[*]}{.status.costMicros}{"\n"}{end}' | grep -qE '^[1-9]'; }
+run_cost() { kubectl -n agents get agentruns -o jsonpath='{range .items[*]}{.status.costMicros}{"\n"}{end}' | grep -E '^[1-9]' >/dev/null; }
 eventually 45 "AgentRuns record what their calls cost" run_cost
 
 say "With a cost budget, a model the gateway can't price is refused:"
@@ -381,7 +381,7 @@ if [[ -n $POD_TOKEN ]] && token_reads "$POD_TOKEN"; then pass "the pod logged in
 show "kubectl -n agents delete pod token-agent"
 kubectl -n agents delete pod token-agent --wait=false >/dev/null
 eventually 60 "Leash revokes the pod's token once it exits" token_revoked "$POD_TOKEN"
-revoked_event() { kubectl -n agents get events --field-selector reason=VaultTokensRevoked -o name | grep -q .; }
+revoked_event() { kubectl -n agents get events --field-selector reason=VaultTokensRevoked -o name | grep . >/dev/null; }
 eventually 15 "the AgentIdentity has a VaultTokensRevoked event" revoked_event
 kubectl -n agents wait --for=delete pod/token-agent --timeout=1m >/dev/null 2>&1 || true
 
@@ -393,9 +393,31 @@ if [[ -n $LATE_TOKEN ]]; then
 else
   fail "replaying the pod's JWT didn't log in"
 fi
-revoke_audit() { kubectl -n leash-system logs deploy/leash-controller-manager --tail=-1 | grep '"type":"leash.audit"' | grep -q '"action":"identity.revoke_tokens"'; }
+revoke_audit() { kubectl -n leash-system logs deploy/leash-controller-manager --tail=-1 | grep '"type":"leash.audit"' | grep '"action":"identity.revoke_tokens"' >/dev/null; }
 eventually 15 "the audit log records the revocation" revoke_audit
 kubectl delete -f hack/demo/jwt-agent.yaml --ignore-not-found >/dev/null
+
+pause
+
+title "18. Traces"
+say "The gateway sends an OpenTelemetry span for each request: who called, what was"
+say "decided, tokens and cost. An agent that sends a traceparent gets the gateway's"
+say "spans in its own trace. Here the mock upstream receives the spans and logs them."
+TRACE_ID=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
+show "curl -H 'traceparent: 00-$TRACE_ID-…-01' \$GW/anthropic/v1/messages"
+http_call --max-time 10 "$GW/anthropic/v1/messages" \
+  -H 'content-type: application/json' -H "traceparent: 00-$TRACE_ID-00f067aa0ba902b7-01" \
+  -d '{"model":"claude-sonnet-4-5","max_tokens":8,"messages":[{"role":"user","content":"hi"}]}'
+collector_has_span() {
+  kubectl -n upstreams logs deploy/mock-upstream --tail=-1 2>/dev/null |
+    grep "otlp span trace=$TRACE_ID name=\"model anthropic\"" >/dev/null
+}
+eventually 60 "the gateway's span arrived over OTLP, in the agent's trace" collector_has_span
+audit_has_trace() {
+  kubectl -n leash-system logs -l app.kubernetes.io/name=leash-gateway --tail=-1 --prefix=false 2>/dev/null |
+    grep '"type":"leash.audit"' | grep "\"trace_id\":\"$TRACE_ID\"" >/dev/null
+}
+eventually 15 "the audit line carries the trace ID" audit_has_trace
 
 printf '\n\033[1m%d passed, %d failed\033[0m\n' "$PASSED" "$FAILED"
 [[ $FAILED -eq 0 ]]

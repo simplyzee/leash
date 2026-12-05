@@ -82,6 +82,9 @@ from the components' ordinary logs:
 Tool arguments are never logged: they can hold secrets. A held call's
 arguments are in its `ToolApproval`.
 
+With [tracing](tracing.md) on, gateway lines also carry the request's
+`trace_id`.
+
 Turn the log off with `--audit-log=false` on either binary (chart value
 `audit.log`).
 

@@ -115,6 +115,17 @@ gateway:
   service:
     type: ClusterIP
     annotations: {}
+  # -- OpenTelemetry tracing of model and tool calls (docs/tracing.md). Off
+  # unless endpoint is set. Other OTEL_* settings, such as
+  # OTEL_EXPORTER_OTLP_HEADERS from a Secret, go in extraEnv.
+  tracing:
+    # -- OTLP/HTTP endpoint, such as http://otel-collector.observability:4318.
+    endpoint: ""
+    # -- OTEL_TRACES_SAMPLER, such as parentbased_traceidratio. Empty: the
+    # SDK default, parentbased_always_on.
+    sampler: ""
+    # -- OTEL_TRACES_SAMPLER_ARG, such as "0.1" for a 10% ratio.
+    samplerArg: ""
   extraArgs: []
   extraEnv: []
   resources:

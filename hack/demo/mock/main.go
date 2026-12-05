@@ -10,6 +10,7 @@ Copyright 2026 simplyzee.
 //     never need the real one.
 //   - POST /mcp: a tiny MCP server (Streamable HTTP, JSON responses) with a few
 //     GitHub-like tools.
+//   - POST /v1/traces: an OTLP/HTTP receiver that logs the gateway's spans.
 package main
 
 import (
@@ -36,6 +37,7 @@ func main() {
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
+	mux.HandleFunc("POST /v1/traces", otlpTraces)
 
 	mux.HandleFunc("/v1/messages", func(w http.ResponseWriter, r *http.Request) {
 		if wantKey != "" && r.Header.Get("X-Api-Key") != wantKey {
@@ -122,7 +124,7 @@ func writeJSON(w http.ResponseWriter, status int, v interface{}) {
 
 func logRequests(h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/healthz" {
+		if r.URL.Path != "/healthz" && r.URL.Path != "/v1/traces" {
 			log.Printf("%s %s from %s", r.Method, r.URL.Path, r.RemoteAddr)
 		}
 		h.ServeHTTP(w, r)

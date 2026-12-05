@@ -11,6 +11,9 @@ vault:
   tokenSweepInterval: 5s
 gateway:
   usageFlushInterval: 2s
+  tracing:
+    # The mock upstream logs the spans it receives (step 18).
+    endpoint: http://mock-upstream.upstreams.svc.cluster.local:8080
   approvalPollInterval: 1s
   slack:
     interactive: true

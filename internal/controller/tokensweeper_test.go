@@ -74,7 +74,7 @@ func sweeperIdentity(name, method string) *leashv1alpha1.AgentIdentity {
 	}
 }
 
-func agentPod(uid string, phase corev1.PodPhase) *corev1.Pod {
+func sweptPod(uid string, phase corev1.PodPhase) *corev1.Pod {
 	return &corev1.Pod{
 		ObjectMeta: metav1.ObjectMeta{Name: "pod-" + uid, Namespace: "agents", UID: types.UID(uid)},
 		Status:     corev1.PodStatus{Phase: phase},
@@ -93,9 +93,9 @@ func TestTokenSweeper(t *testing.T) {
 	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(
 		sweeperIdentity("claude", AuthMethodJWT),
 		sweeperIdentity("legacy", AuthMethodKubernetes),
-		agentPod("running", corev1.PodRunning),
-		agentPod("done", corev1.PodSucceeded),
-		agentPod("leaving", corev1.PodRunning),
+		sweptPod("running", corev1.PodRunning),
+		sweptPod("done", corev1.PodSucceeded),
+		sweptPod("leaving", corev1.PodRunning),
 	).Build()
 
 	now := time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC)
@@ -139,7 +139,7 @@ func TestTokenSweeper(t *testing.T) {
 
 	// A pod Leash saw running is deleted: its token goes at once, even
 	// though it is younger than the grace period.
-	if err := c.Delete(ctx, agentPod("leaving", corev1.PodRunning)); err != nil {
+	if err := c.Delete(ctx, sweptPod("leaving", corev1.PodRunning)); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.Sweep(ctx); err != nil {

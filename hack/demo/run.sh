@@ -363,9 +363,12 @@ title "17. Vault tokens die with their pod"
 say "With vault.authMethod jwt the agent logs in with a pod-bound token, so each Vault"
 say "token records the pod it was issued to. When the pod exits, Leash revokes them."
 show "kubectl apply -f hack/demo/jwt-agent.yaml"
-kubectl apply -f hack/demo/jwt-agent.yaml >/dev/null
-jwt_identity_ready() { [[ $(kubectl -n agents get agentidentity token-agent -o jsonpath='{.status.vault.authMethod}') == jwt ]]; }
+# The pod needs the ServiceAccount the identity creates, so apply until it's there.
+kubectl apply -f hack/demo/jwt-agent.yaml >/dev/null 2>&1 || true
+jwt_identity_ready() { [[ $(kubectl -n agents get agentidentity token-agent -o jsonpath='{.status.vault.authMethod}') == jwt ]] &&
+  kubectl -n agents get serviceaccount token-agent >/dev/null 2>&1; }
 eventually 60 "the identity has a JWT auth role" jwt_identity_ready
+kubectl apply -f hack/demo/jwt-agent.yaml >/dev/null
 kubectl -n agents wait --for=condition=Ready pod/token-agent --timeout=2m >/dev/null
 POD_JWT=$(kubectl -n agents exec token-agent -- cat /var/run/secrets/vault/token)
 jwt_login() { kubectl -n vault exec vault-0 -- vault write -field=token auth/jwt/login role=leash.agents.token-agent jwt="$POD_JWT" 2>/dev/null; }
@@ -388,7 +391,7 @@ LATE_TOKEN=$(jwt_login)
 if [[ -n $LATE_TOKEN ]]; then
   eventually 60 "a token from a replayed JWT is revoked as well" token_revoked "$LATE_TOKEN"
 else
-  pass "Vault refused the replayed JWT"
+  fail "replaying the pod's JWT didn't log in"
 fi
 revoke_audit() { kubectl -n leash-system logs deploy/leash-controller-manager --tail=-1 | grep '"type":"leash.audit"' | grep -q '"action":"identity.revoke_tokens"'; }
 eventually 15 "the audit log records the revocation" revoke_audit

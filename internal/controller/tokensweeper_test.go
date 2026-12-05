@@ -180,6 +180,19 @@ func TestTokenSweeper(t *testing.T) {
 		t.Fatalf("terminating pod revoked %v, want [a-running]", got)
 	}
 
+	// A pod Leash only ever saw finished is deleted, and its JWT replayed:
+	// the new token goes at once, without the grace period.
+	if err := c.Delete(ctx, sweptPod("done", corev1.PodSucceeded)); err != nil {
+		t.Fatal(err)
+	}
+	v.add("a-done-replayed", "leash.agents.claude", "done", now)
+	if err := s.Sweep(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := v.takeRevoked(); len(got) != 1 || got[0] != "a-done-replayed" {
+		t.Fatalf("replayed JWT of a finished pod revoked %v, want [a-done-replayed]", got)
+	}
+
 	// The unseen token is revoked once it outlives the grace period.
 	now = now.Add(DefaultTokenGrace)
 	if err := s.Sweep(ctx); err != nil {

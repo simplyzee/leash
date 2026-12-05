@@ -32,6 +32,15 @@ type Config struct {
 type Upstream struct {
 	// URL requests are forwarded to, for example https://api.anthropic.com.
 	URL string `json:"url"`
+	// Kind of model API: empty for Anthropic and OpenAI-compatible APIs, or
+	// gemini, bedrock or azure-openai. See the Kind constants.
+	Kind string `json:"kind,omitempty"`
+	// Deployments, for azure-openai: each deployment name and its model.
+	Deployments map[string]string `json:"deployments,omitempty"`
+	// AWS, for bedrock.
+	AWS *AWSConfig `json:"aws,omitempty"`
+	// Azure, for azure-openai.
+	Azure *AzureConfig `json:"azure,omitempty"`
 	// Auth, if set, makes the gateway add the credential itself, replacing any
 	// the agent sent. Agents then never hold the key.
 	Auth *UpstreamAuth `json:"auth,omitempty"`
@@ -48,12 +57,16 @@ type Upstream struct {
 
 	target    *url.URL
 	authValue string
+	region    string
+	awsCreds  *awsCredentialSource
+	entra     *entraTokenSource
 }
 
 var endpointMethodRE = regexp.MustCompile(`^[A-Z]+$`)
 
 // DefaultEndpoints are the provider requests agents may send when a provider
-// doesn't list its own: Anthropic's and OpenAI's inference APIs.
+// of the default kind doesn't list its own: Anthropic's and OpenAI's
+// inference APIs. Other kinds have their own defaults.
 var DefaultEndpoints = []string{
 	"POST /v1/messages",
 	"POST /v1/messages/count_tokens",
@@ -70,7 +83,7 @@ var DefaultEndpoints = []string{
 func (u *Upstream) EndpointAllowed(method, p string) bool {
 	endpoints := u.Endpoints
 	if endpoints == nil {
-		endpoints = DefaultEndpoints
+		endpoints = u.defaultEndpoints()
 	}
 	for _, e := range endpoints {
 		m, pat, _ := strings.Cut(e, " ")
@@ -168,6 +181,11 @@ func ParseConfig(data []byte, getenv func(string) string) (*Config, error) {
 		}
 		sort.Strings(names)
 		for _, name := range names {
+			if u := kind.m[name]; kind.name == "mcpServers" && u != nil &&
+				(u.Kind != "" || u.Deployments != nil || u.AWS != nil || u.Azure != nil) {
+				errs = append(errs, fmt.Errorf("%s.%s: kind, deployments, aws and azure are for model providers", kind.name, name))
+				continue
+			}
 			if err := kind.m[name].resolve(getenv); err != nil {
 				errs = append(errs, fmt.Errorf("%s.%s: %w", kind.name, name, err))
 			}
@@ -222,5 +240,5 @@ func (u *Upstream) resolve(getenv func(string) string) error {
 			return fmt.Errorf("auth: environment variable %s is empty", u.Auth.ValueFromEnv)
 		}
 	}
-	return nil
+	return u.resolveKind(getenv)
 }

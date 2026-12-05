@@ -96,11 +96,107 @@ mcpServers:
 
 `prices` are covered in [Models and budgets](models-and-budgets.md#prices).
 
+### Provider kinds
+
+A provider with no `kind` speaks Anthropic's or OpenAI's API, or one
+compatible with either, and names the model in the request body. Three other
+kinds are built in:
+
+| `kind` | API | Where the model comes from | Credentials |
+|--------|-----|----------------------------|-------------|
+| (none) | Anthropic, OpenAI, and compatible APIs | The body's `model` | `auth` |
+| `gemini` | Google Gemini API | The path: `/v1beta/models/<model>:generateContent` | `auth`, with header `x-goog-api-key` |
+| `bedrock` | Amazon Bedrock Runtime | The path: `/model/<model-id>/converse` | The gateway's AWS role (IRSA or EKS Pod Identity) |
+| `azure-openai` | Azure OpenAI | The deployment, through `deployments` | `auth` with header `api-key`, or Entra ID workload identity |
+
+Whichever the kind, the model allowlist, rate limits, token and cost budgets,
+and audit apply the same way, and the gateway replaces any credential the
+agent sends.
+
+**Gemini.** Agents call `/gemini/v1beta/models/gemini-2.5-flash:generateContent`
+(or `streamGenerateContent`, `countTokens`, `embedContent`). Tokens are read
+from `usageMetadata`, thinking tokens counted as output. A `key` in the query
+string is refused: agents can't bring their own key past the gateway.
+
+```yaml
+providers:
+  gemini:
+    kind: gemini
+    url: https://generativelanguage.googleapis.com
+    auth: {header: x-goog-api-key, valueFromEnv: GEMINI_API_KEY}
+    prices:
+      "gemini-2.5-flash": {input: 0.3, output: 2.5}
+```
+
+**Amazon Bedrock.** Agents call `/bedrock/model/<model-id>/converse` (or
+`converse-stream`, `invoke`, `invoke-with-response-stream`). The gateway signs
+each request (SigV4) with its own AWS credentials, so agents never hold any,
+and counts tokens from Converse usage and from streamed responses. Use model
+or inference profile IDs, such as `us.anthropic.claude-sonnet-4-5-20250929-v1:0`;
+ARNs aren't accepted. Allowlist entries can be globs:
+`"*anthropic.claude-sonnet-*"`.
+
+```yaml
+providers:
+  bedrock:
+    kind: bedrock
+    url: https://bedrock-runtime.us-east-1.amazonaws.com
+    # aws: {region: us-east-1}   # needed only if the URL doesn't name the region, as with a VPC endpoint
+```
+
+Give the gateway's ServiceAccount an IAM role, with IRSA
+(`gateway.serviceAccount.annotations: {eks.amazonaws.com/role-arn: arn:aws:iam::…:role/leash-gateway}`)
+or an EKS Pod Identity association for `leash-system/leash-gateway`, and keep
+the role to the models agents may use:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [{
+    "Effect": "Allow",
+    "Action": ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"],
+    "Resource": [
+      "arn:aws:bedrock:*::foundation-model/anthropic.claude-sonnet-*",
+      "arn:aws:bedrock:*:123456789012:inference-profile/us.anthropic.claude-sonnet-*"
+    ]
+  }]
+}
+```
+
+The gateway needs egress to Bedrock and to STS (IRSA) or the Pod Identity
+agent. Static keys in `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` also
+work, through the credentials Secret, but a role is better.
+
+**Azure OpenAI.** Agents call
+`/azure/openai/deployments/<deployment>/chat/completions?api-version=…`, or
+the v1 API (`/azure/openai/v1/chat/completions`) with the deployment as the
+`model`. Map each deployment to the model it serves: the allowlist, prices
+and budgets use the model. A deployment that isn't listed is refused.
+
+```yaml
+providers:
+  azure:
+    kind: azure-openai
+    url: https://acme.openai.azure.com
+    auth: {header: api-key, valueFromEnv: AZURE_OPENAI_KEY}
+    deployments:
+      gpt4o-prod: gpt-4o
+      mini: gpt-4.1-mini
+```
+
+To use Entra ID instead of a key, set `azure: {workloadIdentity: true}` in
+place of `auth`, set up [Azure Workload Identity](https://azure.github.io/azure-workload-identity/)
+for the gateway (`gateway.podLabels: {azure.workload.identity/use: "true"}`
+and `gateway.serviceAccount.annotations: {azure.workload.identity/client-id: …}`),
+and give that identity the *Cognitive Services OpenAI User* role.
+
 ### Provider endpoints
 
 Agents can use a provider's inference APIs, and nothing else of its API: the
 gateway's key is shared, so files, batches, fine-tuning and admin endpoints
-would sidestep the model allowlist and budgets. By default that's:
+would sidestep the model allowlist and budgets. The `gemini`, `bedrock` and
+`azure-openai` kinds default to the inference endpoints listed above. For other
+providers, the default is:
 
 ```text
 POST /v1/messages              POST /v1/chat/completions   POST /v1/embeddings
@@ -109,15 +205,14 @@ POST /v1/responses                                         GET  /v1/models/*
 ```
 
 Anything else is refused with `403`, and so is a `POST` that names no model.
-For other APIs (Azure OpenAI deployments, say), list the requests per
-provider, as `METHOD /path` with `*` for one path segment. A list replaces
-the defaults:
+To allow other requests, or fewer, list them per provider, as
+`METHOD /path` with `*` for one path segment. A list replaces the defaults:
 
 ```yaml
 providers:
-  azure:
-    url: https://acme.openai.azure.com
-    endpoints: ["POST /openai/deployments/*/chat/completions"]
+  openai:
+    url: https://api.openai.com
+    endpoints: ["POST /v1/chat/completions"]
 ```
 
 MCP servers take `POST`, `GET` and `DELETE` (Streamable HTTP); `GET` and

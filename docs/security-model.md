@@ -164,6 +164,9 @@ beyond its own.
   prompt and tool result. Run it in its own namespace, keep its credentials
   Secret readable only by it, and watch its image's provenance (see
   [Verify](verify.md)).
+  With Bedrock or Azure workload identity, it holds a cloud role instead of a
+  key: scope that role to invoking the models agents may use, and nothing
+  else.
 - **The operator** can write NetworkPolicies cluster-wide, scale Deployments
   and StatefulSets, create ServiceAccounts, and write Vault policies.
 - **The gateway's metrics port** has no authentication. It shows namespaces,

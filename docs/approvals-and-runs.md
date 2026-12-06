@@ -26,6 +26,24 @@ kubectl leash deny merge-pull-request-x7k2p -n agents --reason "not on a Friday"
 A decision is final, and nobody can edit the request. If nobody decides before
 the policy's `approvalTimeout` (default 5m), the call is refused.
 
+### Who decided
+
+A decision records who made it, in `spec.decidedBy` and `spec.decidedAt`:
+`kubectl leash` fills in your Kubernetes user name (as the API server knows
+you), and a decision in Slack is recorded as `slack:<user ID>`. If you set
+`spec.decision` yourself, set those two as well.
+
+Leash's admission policy makes that record trustworthy. Turn it on with the
+chart's `admissionPolicy.enabled` (Kubernetes 1.30+), or
+`kubectl apply -k config/admission`. It refuses a decision when:
+
+- `decidedBy` isn't the user making the request,
+- `decidedBy` is a Slack user and the request isn't from the Leash gateway, or
+- the request comes from the agent's own ServiceAccount (`spec.serviceAccount`),
+  so an agent can't approve its own tool call, whatever its RBAC allows.
+
+The policy is off by default until v1.0, when it becomes the default.
+
 ## AgentRun
 
 One `AgentRun` (short name `arun`) per agent pod, named after it:
@@ -37,6 +55,8 @@ claude-agent-0   claude-agent   claude-agent-0   Running   48210    37          
 ```
 
 It holds tokens, model and tool calls, refusals, approvals and secrets redacted, the models and
-tools used, and the last refusal with its reason. It is `Running` while the pod
+tools used, and the last refusal with its reason. It also names the pod's
+ServiceAccount and, with [tracing](tracing.md) on, the trace of its latest
+request (`lastTraceID`). It is `Running` while the pod
 exists, then `Completed`, and is deleted after 7 days (`audit.runRetention`).
 More in [Audit trail and dashboards](audit.md).

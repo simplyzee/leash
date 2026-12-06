@@ -169,7 +169,8 @@ func TestSlackApproveButton(t *testing.T) {
 		t.Fatalf("reply should replace the buttons with the outcome: %s", reply)
 	}
 	ta := s.approval(t)
-	if ta.Spec.Decision != leashv1alpha1.DecisionApproved || ta.Spec.Reason != "approved by @zee (U123) in Slack" {
+	if ta.Spec.Decision != leashv1alpha1.DecisionApproved || ta.Spec.Reason != "approved by @zee (U123) in Slack" ||
+		ta.Spec.DecidedBy != "slack:U123" || ta.Spec.DecidedAt == nil {
 		t.Fatalf("spec = %+v", ta.Spec)
 	}
 

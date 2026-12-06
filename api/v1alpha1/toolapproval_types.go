@@ -15,11 +15,13 @@ const (
 )
 
 // ToolApprovalSpec describes one MCP tool call waiting for a human decision.
-// The Leash gateway fills in everything except decision.
-// Every field but decision and reason is fixed once created. The rule lists them
+// The Leash gateway fills in everything except the decision.
+// Every field but decision, reason, decidedBy and decidedAt is fixed once
+// created. The rule lists them
 // all; a test checks that each field of this struct is in it.
-// +kubebuilder:validation:XValidation:rule="self.policy == oldSelf.policy && self.pod == oldSelf.pod && self.server == oldSelf.server && self.tool == oldSelf.tool && has(self.arguments) == has(oldSelf.arguments) && (!has(self.arguments) || self.arguments == oldSelf.arguments) && has(self.rule) == has(oldSelf.rule) && (!has(self.rule) || self.rule == oldSelf.rule) && has(self.expiresAt) == has(oldSelf.expiresAt) && (!has(self.expiresAt) || self.expiresAt == oldSelf.expiresAt)",message="only decision and reason can be changed"
+// +kubebuilder:validation:XValidation:rule="self.policy == oldSelf.policy && self.pod == oldSelf.pod && has(self.podUID) == has(oldSelf.podUID) && (!has(self.podUID) || self.podUID == oldSelf.podUID) && has(self.serviceAccount) == has(oldSelf.serviceAccount) && (!has(self.serviceAccount) || self.serviceAccount == oldSelf.serviceAccount) && self.server == oldSelf.server && self.tool == oldSelf.tool && has(self.arguments) == has(oldSelf.arguments) && (!has(self.arguments) || self.arguments == oldSelf.arguments) && has(self.argumentsTruncated) == has(oldSelf.argumentsTruncated) && (!has(self.argumentsTruncated) || self.argumentsTruncated == oldSelf.argumentsTruncated) && has(self.rule) == has(oldSelf.rule) && (!has(self.rule) || self.rule == oldSelf.rule) && has(self.expiresAt) == has(oldSelf.expiresAt) && (!has(self.expiresAt) || self.expiresAt == oldSelf.expiresAt)",message="only decision, reason, decidedBy and decidedAt can be changed"
 // +kubebuilder:validation:XValidation:rule="!has(oldSelf.decision) || (has(self.decision) && self.decision == oldSelf.decision)",message="decision is final once made"
+// +kubebuilder:validation:XValidation:rule="!has(oldSelf.decision) || (has(self.decidedBy) == has(oldSelf.decidedBy) && (!has(self.decidedBy) || self.decidedBy == oldSelf.decidedBy) && has(self.decidedAt) == has(oldSelf.decidedAt) && (!has(self.decidedAt) || self.decidedAt == oldSelf.decidedAt))",message="decidedBy and decidedAt are final once the decision is made"
 type ToolApprovalSpec struct {
 	// Policy is the AgentPolicy that requires the approval.
 	// +required
@@ -30,6 +32,18 @@ type ToolApprovalSpec struct {
 	// +required
 	// +kubebuilder:validation:MaxLength=253
 	Pod string `json:"pod"`
+
+	// PodUID tells pods of the same name apart.
+	// +optional
+	// +kubebuilder:validation:MaxLength=64
+	PodUID string `json:"podUID,omitempty"`
+
+	// ServiceAccount is the agent pod's ServiceAccount. Leash's admission
+	// policy refuses a decision made with it, so an agent can't approve its
+	// own call.
+	// +optional
+	// +kubebuilder:validation:MaxLength=253
+	ServiceAccount string `json:"serviceAccount,omitempty"`
 
 	// Server is the MCP server, from the gateway registry.
 	// +required
@@ -45,6 +59,10 @@ type ToolApprovalSpec struct {
 	// +optional
 	// +kubebuilder:validation:MaxLength=8192
 	Arguments string `json:"arguments,omitempty"`
+
+	// ArgumentsTruncated is true when the arguments were longer than 4 KiB.
+	// +optional
+	ArgumentsTruncated bool `json:"argumentsTruncated,omitempty"`
 
 	// Rule is the AgentPolicy tool rule that held the call, if one did.
 	// +optional
@@ -64,6 +82,17 @@ type ToolApprovalSpec struct {
 	// +optional
 	// +kubebuilder:validation:MaxLength=1024
 	Reason string `json:"reason,omitempty"`
+
+	// DecidedBy is who made the decision: a Kubernetes user name, or
+	// slack:<user ID> for a decision in Slack. With Leash's admission policy
+	// on, it must be the user making the request.
+	// +optional
+	// +kubebuilder:validation:MaxLength=256
+	DecidedBy string `json:"decidedBy,omitempty"`
+
+	// DecidedAt is when the decision was made, as reported by whoever made it.
+	// +optional
+	DecidedAt *metav1.Time `json:"decidedAt,omitempty"`
 }
 
 // +kubebuilder:object:root=true

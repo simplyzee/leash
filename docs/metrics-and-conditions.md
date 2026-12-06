@@ -48,6 +48,7 @@ With [tracing](tracing.md) on, the gateway also sends a span per request.
 | Condition | True means | Reasons |
 |---|---|---|
 | `Ready` | The Vault policy, role and entity are in place | `Active`, `Frozen`, `RevokeFailed`, `InvalidIdentity`, `ServiceAccountError`, `VaultNotConfigured`, `VaultPathsNotAllowed`, `VaultError`, `PolicyNotFound` |
+| `PolicyLinked` | `policyRef` names an AgentPolicy that exists | `Linked`, `NoPolicyRef`, `PolicyNotFound` |
 | `UnguardedPods` | Pods use this ServiceAccount without the AgentPolicy's guardrails | `UnguardedPods`, `AllPodsGuarded` |
 | `PodsWithoutIdentity` | Agent pods run as a different ServiceAccount | `PodsWithoutIdentity`, `AllAgentsUseIdentity` |
 

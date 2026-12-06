@@ -175,7 +175,8 @@ func (r *recordingNotifier) Notify(_ context.Context, ta *leashv1alpha1.ToolAppr
 }
 
 func TestKubeApprover(t *testing.T) {
-	caller := &Caller{Pod: types.NamespacedName{Namespace: "agents", Name: "claude-0"}, Policy: testPolicy(nil)}
+	caller := &Caller{Pod: types.NamespacedName{Namespace: "agents", Name: "claude-0"}, PodUID: "uid-0",
+		ServiceAccount: "claude-agent", Policy: testPolicy(nil)}
 
 	decide := func(t *testing.T, c client.Client, decision, reason string) {
 		t.Helper()
@@ -213,6 +214,9 @@ func TestKubeApprover(t *testing.T) {
 		if !strings.HasPrefix(ta.Name, "merge-pull-request-") || ta.Spec.Pod != "claude-0" || ta.Spec.Policy != "claude" || ta.Spec.Arguments != `{"pr":42}` || ta.Spec.ExpiresAt == nil {
 			t.Fatalf("ToolApproval = %+v", ta)
 		}
+		if ta.Spec.PodUID != "uid-0" || ta.Spec.ServiceAccount != "claude-agent" || ta.Spec.ArgumentsTruncated {
+			t.Fatalf("ToolApproval = %+v", ta.Spec)
+		}
 		if len(n.notified) != 1 || n.notified[0] != "agents/"+ta.Name {
 			t.Fatalf("notification = %v", n.notified)
 		}
@@ -226,6 +230,21 @@ func TestKubeApprover(t *testing.T) {
 		ok, reason, err := a.Approve(context.Background(), ApprovalRequest{Caller: caller, Server: "github", Tool: "merge_pull_request", Timeout: 5 * time.Second})
 		if err != nil || ok || !strings.Contains(reason, "not on a Friday") {
 			t.Fatalf("Approve = %v, %q, %v", ok, reason, err)
+		}
+	})
+
+	t.Run("long arguments", func(t *testing.T) {
+		c := newKubeClient(t)
+		a := &KubeApprover{Client: c, PollInterval: 10 * time.Millisecond}
+		decide(t, c, leashv1alpha1.DecisionDenied, "")
+		long := []byte(`{"body":"` + strings.Repeat("x", 5000) + `"}`)
+		_, _, _ = a.Approve(context.Background(), ApprovalRequest{Caller: caller, Server: "github", Tool: "create_issue", Arguments: long, Timeout: 5 * time.Second})
+		var list leashv1alpha1.ToolApprovalList
+		if err := c.List(context.Background(), &list); err != nil || len(list.Items) != 1 {
+			t.Fatalf("ToolApprovals: %v", err)
+		}
+		if ta := list.Items[0]; !ta.Spec.ArgumentsTruncated || len(ta.Spec.Arguments) > maxApprovalArguments+20 {
+			t.Fatalf("truncated = %v, %d bytes", ta.Spec.ArgumentsTruncated, len(ta.Spec.Arguments))
 		}
 	})
 

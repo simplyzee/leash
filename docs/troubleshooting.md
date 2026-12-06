@@ -65,6 +65,8 @@ narrow its selector.
 | `VaultError` mentioning permission denied | The operator's Vault policy is missing a path. See [Vault credentials](vault.md) |
 | `RevokeFailed` | The operator needs `sudo` on `sys/leases/revoke-prefix/<prefix>` |
 | `UnguardedPods` | Pods use the identity's ServiceAccount without the policy's guardrails. Give them their own ServiceAccount |
+| `PolicyLinked` False | Set `policyRef` to the AgentPolicy that guards these agents, or create the policy it names |
+| `a decision needs spec.decidedBy` or `spec.decidedBy must be your user name` | Leash's admission policy: decide with `kubectl leash approve` / `deny`, or set `decidedBy` to your user name (`kubectl auth whoami`) |
 | JWT login refused (`authMethod: jwt`) | The pod's token needs audience `vault` (or `spec.vault.audience`), and the JWT auth method must trust the cluster's issuer. See [Tokens that end with their pod](vault.md#tokens-that-end-with-their-pod) |
 | Tokens of an exited pod still work | The sweep needs `list` and `sudo` on `auth/token/accessors` in the operator's Vault policy; check the operator's log. Tokens of pods Leash never saw are revoked after two minutes |
 

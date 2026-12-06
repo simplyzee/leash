@@ -14,6 +14,7 @@ import (
 
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
@@ -533,5 +534,42 @@ func TestIdentityJWTAuth(t *testing.T) {
 	}
 	if vs := getIdentity(t, c, id).Status.Vault; vs.AuthMethod != AuthMethodKubernetes || vs.EntityAlias != "agents/claude-agent" {
 		t.Fatalf("status.vault = %#v", vs)
+	}
+}
+
+func TestIdentityPolicyLinked(t *testing.T) {
+	linked := func(t *testing.T, id *leashv1alpha1.AgentIdentity, status metav1.ConditionStatus, reason string) {
+		t.Helper()
+		c := meta.FindStatusCondition(id.Status.Conditions, leashv1alpha1.ConditionPolicyLinked)
+		if c == nil || c.Status != status || c.Reason != reason {
+			t.Fatalf("PolicyLinked = %+v, want %s/%s", c, status, reason)
+		}
+	}
+
+	id := newIdentity(nil)
+	r, c := newIdentityReconciler(t, newFakeVault(), id, newPolicy(nil))
+	reconcileIdentity(t, r, id)
+	linked(t, getIdentity(t, c, id), metav1.ConditionTrue, ReasonLinked)
+
+	id = newIdentity(nil)
+	r, c = newIdentityReconciler(t, newFakeVault(), id)
+	reconcileIdentity(t, r, id)
+	linked(t, getIdentity(t, c, id), metav1.ConditionFalse, ReasonPolicyNotFound)
+
+	id = newIdentity(func(id *leashv1alpha1.AgentIdentity) { id.Spec.PolicyRef = nil })
+	r, c = newIdentityReconciler(t, newFakeVault(), id)
+	rec := record.NewFakeRecorder(10)
+	r.Recorder = rec
+	reconcileIdentity(t, r, id)
+	reconcileIdentity(t, r, id) // no second warning for the same state
+	linked(t, getIdentity(t, c, id), metav1.ConditionFalse, ReasonNoPolicyRef)
+	warnings := 0
+	for len(rec.Events) > 0 {
+		if e := <-rec.Events; strings.Contains(e, ReasonNoPolicyRef) {
+			warnings++
+		}
+	}
+	if warnings != 1 {
+		t.Fatalf("%d NoPolicyRef warnings, want 1", warnings)
 	}
 }

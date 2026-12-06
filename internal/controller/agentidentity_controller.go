@@ -56,6 +56,8 @@ const (
 	ReasonVaultError          = "VaultError"
 	ReasonVaultPathsRefused   = "VaultPathsNotAllowed"
 	ReasonPolicyNotFound      = "PolicyNotFound"
+	ReasonNoPolicyRef         = "NoPolicyRef"
+	ReasonLinked              = "Linked"
 	ReasonServiceAccountMade  = "ServiceAccountCreated"
 	ReasonVaultCleanupFailed  = "VaultCleanupFailed"
 	ReasonLeasesRevoked       = "LeasesRevoked"
@@ -287,6 +289,7 @@ func (r *AgentIdentityReconciler) Reconcile(ctx context.Context, req ctrl.Reques
 	if err != nil {
 		return ctrl.Result{}, err
 	}
+	r.setPolicyLinked(id, missingPolicy)
 
 	switch {
 	case id.Spec.Vault == nil:
@@ -617,4 +620,27 @@ func prevMethod(v *leashv1alpha1.VaultStatus) string {
 		return AuthMethodKubernetes
 	}
 	return v.AuthMethod
+}
+
+// setPolicyLinked reports whether the identity is tied to an AgentPolicy, with
+// a warning event when it stops being so.
+func (r *AgentIdentityReconciler) setPolicyLinked(id *leashv1alpha1.AgentIdentity, missingPolicy string) {
+	c := metav1.Condition{Type: leashv1alpha1.ConditionPolicyLinked, ObservedGeneration: id.Generation}
+	switch {
+	case id.Spec.PolicyRef == nil:
+		c.Status, c.Reason = metav1.ConditionFalse, ReasonNoPolicyRef
+		c.Message = "spec.policyRef is not set: freezing an AgentPolicy won't reach this identity, " +
+			"and its pods aren't checked for guardrails"
+	case missingPolicy != "":
+		c.Status, c.Reason = metav1.ConditionFalse, ReasonPolicyNotFound
+		c.Message = fmt.Sprintf("AgentPolicy %q does not exist", missingPolicy)
+	default:
+		c.Status, c.Reason = metav1.ConditionTrue, ReasonLinked
+		c.Message = fmt.Sprintf("linked to AgentPolicy %q", id.Spec.PolicyRef.Name)
+	}
+	prev := meta.FindStatusCondition(id.Status.Conditions, c.Type)
+	if c.Status == metav1.ConditionFalse && (prev == nil || prev.Status != metav1.ConditionFalse || prev.Reason != c.Reason) {
+		r.Recorder.Event(id, corev1.EventTypeWarning, c.Reason, c.Message)
+	}
+	meta.SetStatusCondition(&id.Status.Conditions, c)
 }

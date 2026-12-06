@@ -21,12 +21,12 @@ func TestToolApprovalRuleCoversEveryField(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := regexp.MustCompile(`XValidation:rule="(self\.policy == oldSelf\.policy[^"]*)",message="only decision and reason can be changed"`).FindSubmatch(src)
+	m := regexp.MustCompile(`XValidation:rule="(self\.policy == oldSelf\.policy[^"]*)",message="only decision, reason, decidedBy and decidedAt can be changed"`).FindSubmatch(src)
 	if m == nil {
 		t.Fatal("immutability rule not found")
 	}
 	rule := string(m[1])
-	settable := map[string]bool{"decision": true, "reason": true}
+	settable := map[string]bool{"decision": true, "reason": true, "decidedBy": true, "decidedAt": true}
 	typ := reflect.TypeOf(ToolApprovalSpec{})
 	for i := 0; i < typ.NumField(); i++ {
 		name, _, _ := strings.Cut(typ.Field(i).Tag.Get("json"), ",")

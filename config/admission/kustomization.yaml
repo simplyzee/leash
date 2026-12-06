@@ -1,0 +1,5 @@
+# Optional: the ToolApproval decisions policy. Not in config/default yet; it
+# will be on by default from v1.0 (design 0001). Apply with
+#   kubectl apply -k config/admission
+resources:
+- toolapproval-decisions.yaml

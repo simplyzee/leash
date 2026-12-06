@@ -21,6 +21,7 @@ import (
 
 	"github.com/go-logr/logr"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
@@ -333,9 +334,11 @@ func (h *SlackInteractions) decide(ctx context.Context, p slackPayload, ref, dec
 		}
 
 		reason := fmt.Sprintf("%s by @%s (%s) in Slack", strings.ToLower(decision), who, p.User.ID)
+		now := metav1.NewTime(h.clock().UTC().Truncate(time.Second))
 		patch, _ := json.Marshal(map[string]interface{}{
 			"metadata": map[string]string{"resourceVersion": ta.ResourceVersion},
-			"spec":     map[string]string{"decision": decision, "reason": reason},
+			"spec": map[string]interface{}{"decision": decision, "reason": reason,
+				"decidedBy": SlackDecider(p.User.ID), "decidedAt": now},
 		})
 		err := h.Client.Patch(ctx, ta, client.RawPatch(types.MergePatchType, patch))
 		switch {
@@ -363,3 +366,7 @@ func decidedText(ta *leashv1alpha1.ToolApproval) string {
 	}
 	return icon + ": " + slackText(ta.Spec.Reason)
 }
+
+// SlackDecider is the decidedBy of a decision made in Slack. Leash's admission
+// policy lets only the gateway write it.
+func SlackDecider(userID string) string { return "slack:" + userID }

@@ -119,6 +119,7 @@ func (s *Server) record(ctx context.Context, c *Caller, e audit.Event) {
 	e.Namespace = c.Pod.Namespace
 	e.Pod = c.Pod.Name
 	e.PodUID = string(c.PodUID)
+	e.ServiceAccount = c.ServiceAccount
 	e.Policy = c.Policy.Name
 	s.Audit.Record(e)
 }

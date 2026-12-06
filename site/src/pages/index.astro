@@ -12,7 +12,7 @@ const description =
 
 // The banner shows the latest release. The headline is written by hand for the
 // release it names; any newer release gets a plain "is out" line until it's updated.
-const highlight = { tag: 'v0.4.0', text: "Approve or deny agents' tool calls straight from Slack" };
+const highlight = { tag: 'v1.0.0', text: 'Leash 1.0: a stable v1 API, with approvals enforced by default' };
 let latest = highlight.tag;
 try {
   const headers: Record<string, string> = { Accept: 'application/vnd.github+json' };
@@ -184,6 +184,7 @@ const audit = [
             <div class="chips">
               <span class="chip"><span class="live-dot" aria-hidden="true"></span>Open source · Apache-2.0</span>
               <span class="chip">Kubernetes operator</span>
+              <a class="chip chip-new" href="#film"><span class="new">New</span>Leash 1.0 · Watch the film</a>
             </div>
             <h1 id="hero-title">
               Put your AI agents on a
@@ -257,6 +258,22 @@ const audit = [
                 <span><i style="background:#DC2626"></i>not on the allowlist</span>
                 <span><i class="bar" style="background:#4F46E5"></i>the leash (network policy)</span>
               </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="wrap film" id="film">
+          <div class="film-frame" data-reveal>
+            <video id="film-video" class="film-video" muted loop playsinline preload="none" poster="/film/leash-1.0-poster.jpg" aria-label="Leash 1.0 film">
+              <source src="/film/leash-1.0-loop.mp4" type="video/mp4" />
+            </video>
+            <div class="film-overlay" id="film-overlay">
+              <span class="film-kicker"><span class="live-dot" aria-hidden="true"></span>Leash 1.0 is out</span>
+              <p class="film-title">Guardrails for AI agents,<br />in 105 seconds.</p>
+              <button type="button" class="film-play" id="film-play">
+                <span class="film-play-icon" aria-hidden="true"><svg width="14" height="16" viewBox="0 0 14 16"><path d="M1 1.5v13l12-6.5z" fill="currentColor" /></svg></span>
+                Watch the film <span class="film-len">1:45</span>
+              </button>
             </div>
           </div>
         </div>
@@ -611,6 +628,34 @@ const audit = [
         );
         targets.forEach((el) => io.observe(el));
       }
+
+      // The film: a silent loop while it's on screen, the full film (with sound) on click.
+      const film = document.getElementById('film-video') as HTMLVideoElement | null;
+      const filmPlay = document.getElementById('film-play');
+      const filmOverlay = document.getElementById('film-overlay');
+      let filmStarted = false;
+      if (film && !reduced && 'IntersectionObserver' in window) {
+        new IntersectionObserver(
+          ([e]) => {
+            if (filmStarted) return;
+            if (e.isIntersecting) film.play().catch(() => {});
+            else film.pause();
+          },
+          { threshold: 0.35 },
+        ).observe(film);
+      }
+      filmPlay?.addEventListener('click', () => {
+        if (!film) return;
+        filmStarted = true;
+        film.loop = false;
+        film.src = '/film/leash-1.0.mp4';
+        film.muted = false;
+        film.controls = true;
+        film.preload = 'auto';
+        filmOverlay?.classList.add('gone');
+        film.play().catch(() => {});
+        film.focus();
+      });
     </script>
   </body>
 </html>

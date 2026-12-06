@@ -305,9 +305,10 @@ code, pre { font-family: var(--mono); }
 .timeline { position: relative; }
 .timeline::before, .timeline::after { content: ''; position: absolute; left: 0; top: 11px; height: 4px; border-radius: 2px; }
 .timeline::before { right: 0; background: var(--slate-2); }
-.timeline::after { width: 36%; background: linear-gradient(90deg, var(--cyan), var(--violet)); animation: grow 2s var(--ease) both; }
+.timeline::after { width: 84%; background: linear-gradient(90deg, var(--cyan), var(--violet)); animation: grow 2s var(--ease) both; }
 .timeline ol { position: relative; z-index: 1; list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 20px; }
 .timeline li { display: flex; flex-direction: column; gap: 12px; }
+@media (min-width: 1100px) { .timeline ol { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 .timeline .dot { width: 26px; height: 26px; border-radius: 50%; background: #fff; border: 4px solid var(--slate-3); }
 .timeline .done .dot { background: var(--violet); border: 5px solid #fff; box-shadow: 0 0 0 1px var(--violet); }
 .timeline .now .dot { border: 5px solid var(--violet); animation: pulse 2s ease-out infinite; }
@@ -317,6 +318,19 @@ code, pre { font-family: var(--mono); }
 .timeline li > span:last-child { font-size: 15px; line-height: 1.6; color: var(--slate-6); }
 
 /* Call to action */
+/* Questions */
+.faq { padding-bottom: 120px; display: flex; flex-direction: column; gap: 36px; }
+.faq-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr)); gap: 14px; align-items: start; }
+.faq details { background: #fff; border: 1px solid var(--slate-2); border-radius: 16px; padding: 0 22px; transition: border-color 0.2s, box-shadow 0.2s; }
+.faq details[open] { border-color: #c7d2fe; box-shadow: 0 12px 30px -18px rgba(49, 46, 129, 0.35); }
+.faq summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 18px 0; }
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary::after { content: '+'; flex: none; font: 500 24px/1 var(--body); color: var(--indigo); transition: transform 0.2s var(--ease); }
+.faq details[open] summary::after { transform: rotate(45deg); }
+.faq summary:focus-visible { outline: 3px solid var(--cyan); outline-offset: 2px; border-radius: 8px; }
+.faq h3 { margin: 0; font-family: var(--display); font-size: 20px; font-weight: 700; letter-spacing: -0.01em; color: var(--ink); }
+.faq details p { margin: 0 0 20px; font-size: 16px; line-height: 1.65; color: var(--slate-6); }
+.faq .more { align-self: flex-start; }
 .join { padding-bottom: 120px; }
 .join-box { position: relative; overflow: hidden; border-radius: 32px; padding: 64px 48px; background: var(--indigo-wash); display: flex; flex-wrap: wrap; gap: 40px; align-items: center; justify-content: space-between; }
 .join-box .hex { right: -40px; bottom: -80px; left: auto; top: auto; opacity: 0.6; animation-duration: 10s; }

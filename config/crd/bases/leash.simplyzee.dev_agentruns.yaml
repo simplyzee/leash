@@ -43,7 +43,7 @@ spec:
     - jsonPath: .status.lastActivity
       name: Last Activity
       type: date
-    name: v1alpha1
+    name: v1
     schema:
       openAPIV3Schema:
         description: |-
@@ -246,5 +246,237 @@ spec:
         type: object
     served: true
     storage: true
+    subresources:
+      status: {}
+  - additionalPrinterColumns:
+    - jsonPath: .spec.policy
+      name: Policy
+      type: string
+    - jsonPath: .spec.pod
+      name: Pod
+      type: string
+    - jsonPath: .status.phase
+      name: Phase
+      type: string
+    - jsonPath: .status.tokens.total
+      name: Tokens
+      type: integer
+    - jsonPath: .status.modelCalls
+      name: Model Calls
+      type: integer
+    - jsonPath: .status.toolCalls
+      name: Tool Calls
+      type: integer
+    - jsonPath: .status.denied
+      name: Denied
+      type: integer
+    - jsonPath: .status.lastActivity
+      name: Last Activity
+      type: date
+    deprecated: true
+    deprecationWarning: leash.simplyzee.dev/v1alpha1 AgentRun is deprecated; use leash.simplyzee.dev/v1
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: |-
+          AgentRun records what one agent pod did through the Leash gateway: tokens,
+          models, tool calls, denials and approvals. The gateway writes it; the operator
+          marks it Completed when the pod is gone and deletes it after the retention period.
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: 'AgentRunSpec identifies the run: one agent pod, under one
+              AgentPolicy.'
+            properties:
+              pod:
+                description: Pod is the agent pod.
+                type: string
+              podUID:
+                description: PodUID tells this run apart from an earlier pod with
+                  the same name.
+                type: string
+              policy:
+                description: Policy is the AgentPolicy the agent ran under.
+                type: string
+            required:
+            - pod
+            - policy
+            type: object
+            x-kubernetes-validations:
+            - message: spec is immutable
+              rule: self == oldSelf
+          status:
+            description: AgentRunStatus is what the agent did, as seen by the Leash
+              gateway.
+            properties:
+              approvals:
+                description: ApprovalCounts counts human approvals of tool calls.
+                properties:
+                  approved:
+                    format: int64
+                    type: integer
+                  denied:
+                    format: int64
+                    type: integer
+                  requested:
+                    format: int64
+                    type: integer
+                type: object
+              cost:
+                description: Cost is CostMicros in dollars, to the cent, for reading.
+                type: string
+              costMicros:
+                description: |-
+                  CostMicros is what the model calls cost, in millionths of a US dollar,
+                  when the gateway has prices for the models used.
+                format: int64
+                type: integer
+              denied:
+                description: Denied counts every refused model or tool call, budget
+                  refusals included.
+                format: int64
+                type: integer
+              endedAt:
+                format: date-time
+                type: string
+              lastActivity:
+                format: date-time
+                type: string
+              lastDenial:
+                description: LastDenial is the most recent refused call.
+                properties:
+                  kind:
+                    description: Kind is model or mcp.
+                    enum:
+                    - model
+                    - mcp
+                    type: string
+                  reason:
+                    type: string
+                  target:
+                    description: Target is the model, or server/tool.
+                    type: string
+                  time:
+                    format: date-time
+                    type: string
+                required:
+                - kind
+                - time
+                type: object
+              lastTraceID:
+                description: |-
+                  LastTraceID is the trace of the run's latest gateway request, when the
+                  gateway's tracing is on.
+                maxLength: 32
+                type: string
+              modelCalls:
+                description: ModelCalls that reached a provider.
+                format: int64
+                type: integer
+              models:
+                description: Models used, most tokens first (at most 20).
+                items:
+                  description: ModelUsage is one model's share of a run.
+                  properties:
+                    calls:
+                      format: int64
+                      type: integer
+                    costMicros:
+                      description: CostMicros is this model's cost, in millionths
+                        of a US dollar.
+                      format: int64
+                      type: integer
+                    inputTokens:
+                      format: int64
+                      type: integer
+                    name:
+                      type: string
+                    outputTokens:
+                      format: int64
+                      type: integer
+                  required:
+                  - name
+                  type: object
+                maxItems: 20
+                type: array
+                x-kubernetes-list-type: atomic
+              phase:
+                description: Phase is Running while the pod exists, then Completed.
+                enum:
+                - Running
+                - Completed
+                type: string
+              redactions:
+                description: Redactions counts secrets removed from MCP results.
+                format: int64
+                type: integer
+              serviceAccount:
+                description: ServiceAccount is the agent pod's ServiceAccount.
+                maxLength: 253
+                type: string
+              startedAt:
+                format: date-time
+                type: string
+              tokens:
+                description: Tokens used by model calls.
+                properties:
+                  input:
+                    format: int64
+                    type: integer
+                  output:
+                    format: int64
+                    type: integer
+                  total:
+                    format: int64
+                    type: integer
+                type: object
+              toolCalls:
+                description: ToolCalls that reached an MCP server.
+                format: int64
+                type: integer
+              tools:
+                description: Tools called or refused, most calls first (at most 50).
+                items:
+                  description: ToolUsage is one MCP tool's share of a run.
+                  properties:
+                    calls:
+                      format: int64
+                      type: integer
+                    denied:
+                      format: int64
+                      type: integer
+                    name:
+                      type: string
+                    server:
+                      type: string
+                  required:
+                  - name
+                  - server
+                  type: object
+                maxItems: 50
+                type: array
+                x-kubernetes-list-type: atomic
+            type: object
+        required:
+        - spec
+        type: object
+    served: true
+    storage: false
     subresources:
       status: {}

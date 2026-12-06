@@ -9,7 +9,7 @@ Copyright 2026 simplyzee.
 package v1
 
 import (
-	"k8s.io/apimachinery/pkg/apis/meta/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	runtime "k8s.io/apimachinery/pkg/runtime"
 )
 
@@ -115,7 +115,7 @@ func (in *AgentIdentityStatus) DeepCopyInto(out *AgentIdentityStatus) {
 	}
 	if in.Conditions != nil {
 		in, out := &in.Conditions, &out.Conditions
-		*out = make([]v1.Condition, len(*in))
+		*out = make([]metav1.Condition, len(*in))
 		for i := range *in {
 			(*in)[i].DeepCopyInto(&(*out)[i])
 		}
@@ -252,7 +252,7 @@ func (in *AgentPolicyStatus) DeepCopyInto(out *AgentPolicyStatus) {
 	}
 	if in.Conditions != nil {
 		in, out := &in.Conditions, &out.Conditions
-		*out = make([]v1.Condition, len(*in))
+		*out = make([]metav1.Condition, len(*in))
 		for i := range *in {
 			(*in)[i].DeepCopyInto(&(*out)[i])
 		}
@@ -574,7 +574,7 @@ func (in *MCPPolicy) DeepCopyInto(out *MCPPolicy) {
 	}
 	if in.ApprovalTimeout != nil {
 		in, out := &in.ApprovalTimeout, &out.ApprovalTimeout
-		*out = new(v1.Duration)
+		*out = new(metav1.Duration)
 		**out = **in
 	}
 	if in.Redaction != nil {
@@ -943,7 +943,7 @@ func (in *VaultSpec) DeepCopyInto(out *VaultSpec) {
 	*out = *in
 	if in.TTL != nil {
 		in, out := &in.TTL, &out.TTL
-		*out = new(v1.Duration)
+		*out = new(metav1.Duration)
 		**out = **in
 	}
 	if in.SecretPaths != nil {

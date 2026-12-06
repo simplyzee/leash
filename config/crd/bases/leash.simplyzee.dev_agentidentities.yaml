@@ -35,7 +35,7 @@ spec:
     - jsonPath: .metadata.creationTimestamp
       name: Age
       type: date
-    name: v1alpha1
+    name: v1
     schema:
       openAPIV3Schema:
         description: |-
@@ -293,5 +293,285 @@ spec:
         type: object
     served: true
     storage: true
+    subresources:
+      status: {}
+  - additionalPrinterColumns:
+    - jsonPath: .status.phase
+      name: Phase
+      type: string
+    - jsonPath: .spec.serviceAccountName
+      name: ServiceAccount
+      type: string
+    - jsonPath: .status.vault.role
+      name: Vault Role
+      type: string
+    - jsonPath: .spec.policyRef.name
+      name: Policy
+      priority: 1
+      type: string
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    deprecated: true
+    deprecationWarning: leash.simplyzee.dev/v1alpha1 AgentIdentity is deprecated;
+      use leash.simplyzee.dev/v1
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: |-
+          AgentIdentity gives agents a scoped ServiceAccount and short-lived Vault credentials
+          that the AgentPolicy kill switch can cut off instantly.
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: AgentIdentitySpec gives agents a ServiceAccount and short-lived
+              Vault credentials.
+            properties:
+              policyRef:
+                description: |-
+                  PolicyRef names an AgentPolicy in this namespace. When that policy's kill
+                  switch is engaged, this identity's Vault entity is disabled too, so every
+                  token the agents hold stops working immediately.
+                properties:
+                  name:
+                    description: Name of the AgentPolicy.
+                    maxLength: 253
+                    minLength: 1
+                    type: string
+                required:
+                - name
+                type: object
+              serviceAccountName:
+                description: |-
+                  ServiceAccountName the agents run as. Leash creates it if it doesn't exist,
+                  and leaves an existing one untouched.
+                maxLength: 253
+                minLength: 1
+                type: string
+              vault:
+                description: |-
+                  Vault issues the agents short-lived tokens through the Kubernetes auth method.
+                  Leash manages a Vault ACL policy, an auth role and an identity entity for it.
+                properties:
+                  audience:
+                    description: |-
+                      Audience the agents' projected ServiceAccount tokens must be issued for,
+                      with authMethod jwt. Defaults to vault.
+                    maxLength: 253
+                    type: string
+                  authMethod:
+                    default: kubernetes
+                    description: |-
+                      AuthMethod the agents log in with:
+                        - kubernetes (the default): Vault's Kubernetes auth method.
+                        - jwt: Vault's JWT auth method, validating the pods' projected
+                          ServiceAccount tokens. Each Vault token then records the pod it was
+                          issued to, and Leash revokes a pod's tokens once the pod exits.
+                    enum:
+                    - kubernetes
+                    - jwt
+                    type: string
+                  authMount:
+                    description: |-
+                      AuthMount is the path of the auth method the agents log in with. Defaults
+                      to kubernetes, or jwt with authMethod jwt.
+                    pattern: ^[A-Za-z0-9_\-.]+(/[A-Za-z0-9_\-.]+)*$
+                    type: string
+                  revokeOnFreeze:
+                    description: |-
+                      RevokeOnFreeze lists lease prefixes to revoke when the kill switch is
+                      engaged, for example database/creds/claude-agent. Disabling the entity
+                      already rejects the agents' Vault tokens; this also invalidates dynamic
+                      credentials (database passwords, cloud keys) they were issued, which
+                      would otherwise stay valid until their TTL. Revocation hits every lease
+                      under the prefix, so use roles dedicated to this agent. Each prefix must
+                      be one of secretPaths or under one (checked by the operator, which reports
+                      InvalidIdentity otherwise), and the operator's Vault token needs
+                      update and sudo on sys/leases/revoke-prefix/<prefix>.
+                    items:
+                      maxLength: 256
+                      pattern: ^[A-Za-z0-9_\-.]+(/[A-Za-z0-9_\-.]+)+$
+                      type: string
+                    maxItems: 16
+                    type: array
+                    x-kubernetes-list-type: atomic
+                    x-kubernetes-validations:
+                    - message: sys/, auth/, identity/ and cubbyhole/ prefixes are
+                        not allowed
+                      rule: self.all(p, !p.startsWith('sys/') && !p.startsWith('auth/')
+                        && !p.startsWith('identity/') && !p.startsWith('cubbyhole/'))
+                  secretPaths:
+                    description: |-
+                      SecretPaths the agents may read, for example
+                      secret/data/agents/claude/github-token or database/creds/readonly.
+                      Later path segments may use Vault globs (* and +). The first segment must be
+                      a literal mount name, and sys/, auth/ and identity/ are not allowed.
+                    items:
+                      maxLength: 256
+                      pattern: ^[A-Za-z0-9_\-.]+/[A-Za-z0-9_\-./+*]*$
+                      type: string
+                    maxItems: 32
+                    minItems: 1
+                    type: array
+                    x-kubernetes-list-type: atomic
+                    x-kubernetes-validations:
+                    - message: sys/, auth/ and identity/ paths are not allowed
+                      rule: self.all(p, !p.startsWith('sys/') && !p.startsWith('auth/')
+                        && !p.startsWith('identity/'))
+                  ttl:
+                    default: 15m
+                    description: |-
+                      TTL of tokens issued to the agents, between 1m and 24h. Defaults to 15m.
+                      Tokens cannot be renewed past it, so agents must log in again.
+                    type: string
+                    x-kubernetes-validations:
+                    - message: ttl must be between 1m and 24h
+                      rule: duration(self) >= duration('1m') && duration(self) <=
+                        duration('24h')
+                required:
+                - secretPaths
+                type: object
+            required:
+            - serviceAccountName
+            type: object
+          status:
+            description: AgentIdentityStatus defines the observed state of AgentIdentity.
+            properties:
+              conditions:
+                items:
+                  description: Condition contains details for one aspect of the current
+                    state of this API Resource.
+                  properties:
+                    lastTransitionTime:
+                      description: |-
+                        lastTransitionTime is the last time the condition transitioned from one status to another.
+                        This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      format: date-time
+                      type: string
+                    message:
+                      description: |-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
+                      maxLength: 32768
+                      type: string
+                    observedGeneration:
+                      description: |-
+                        observedGeneration represents the .metadata.generation that the condition was set based upon.
+                        For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date
+                        with respect to the current state of the instance.
+                      format: int64
+                      minimum: 0
+                      type: integer
+                    reason:
+                      description: |-
+                        reason contains a programmatic identifier indicating the reason for the condition's last transition.
+                        Producers of specific condition types may define expected values and meanings for this field,
+                        and whether the values are considered a guaranteed API.
+                        The value should be a CamelCase string.
+                        This field may not be empty.
+                      maxLength: 1024
+                      minLength: 1
+                      pattern: ^[A-Za-z]([A-Za-z0-9_,:]*[A-Za-z0-9_])?$
+                      type: string
+                    status:
+                      description: status of the condition, one of True, False, Unknown.
+                      enum:
+                      - "True"
+                      - "False"
+                      - Unknown
+                      type: string
+                    type:
+                      description: type of condition in CamelCase or in foo.example.com/CamelCase.
+                      maxLength: 316
+                      pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?(([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])$
+                      type: string
+                  required:
+                  - lastTransitionTime
+                  - message
+                  - reason
+                  - status
+                  - type
+                  type: object
+                type: array
+                x-kubernetes-list-map-keys:
+                - type
+                x-kubernetes-list-type: map
+              frozenAt:
+                description: FrozenAt is when the linked AgentPolicy's kill switch
+                  last disabled this identity.
+                format: date-time
+                type: string
+              leasesRevokedAt:
+                description: |-
+                  LeasesRevokedAt is when the spec.vault.revokeOnFreeze leases were revoked
+                  for the current freeze. Cleared on unfreeze.
+                format: date-time
+                type: string
+              observedGeneration:
+                format: int64
+                type: integer
+              phase:
+                description: Phase is Active, Frozen or Error.
+                enum:
+                - Active
+                - Frozen
+                - Error
+                type: string
+              serviceAccount:
+                description: ServiceAccount the agents run as.
+                type: string
+              vault:
+                description: Vault reports the managed Vault objects.
+                properties:
+                  authMethod:
+                    description: |-
+                      AuthMethod, AuthMount and Role the agents log in with:
+                      vault write auth/<authMount>/login role=<role> jwt=<service account token>
+                    type: string
+                  authMount:
+                    type: string
+                  entityAlias:
+                    description: |-
+                      EntityAlias is <namespace>/<serviceAccountName> on the auth mount, or
+                      system:serviceaccount:<namespace>:<serviceAccountName> with jwt.
+                    type: string
+                  entityID:
+                    description: EntityID of the Vault identity entity the agents'
+                      tokens belong to.
+                    type: string
+                  entityManaged:
+                    description: |-
+                      EntityManaged is true when Leash created the entity, and so deletes it with
+                      the identity. An entity Vault created on an earlier login is re-enabled and
+                      left in place instead.
+                    type: boolean
+                  policy:
+                    description: Policy is the Vault ACL policy granting read on secretPaths.
+                    type: string
+                  role:
+                    type: string
+                type: object
+            type: object
+        required:
+        - spec
+        type: object
+    served: true
+    storage: false
     subresources:
       status: {}

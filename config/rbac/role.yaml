@@ -43,6 +43,28 @@ rules:
   - list
   - watch
 - apiGroups:
+  - apiextensions.k8s.io
+  resourceNames:
+  - agentidentities.leash.simplyzee.dev
+  - agentpolicies.leash.simplyzee.dev
+  - agentruns.leash.simplyzee.dev
+  - toolapprovals.leash.simplyzee.dev
+  resources:
+  - customresourcedefinitions
+  verbs:
+  - get
+- apiGroups:
+  - apiextensions.k8s.io
+  resourceNames:
+  - agentidentities.leash.simplyzee.dev
+  - agentpolicies.leash.simplyzee.dev
+  - agentruns.leash.simplyzee.dev
+  - toolapprovals.leash.simplyzee.dev
+  resources:
+  - customresourcedefinitions/status
+  verbs:
+  - patch
+- apiGroups:
   - apps
   resourceNames:
   - anetd
@@ -112,7 +134,16 @@ rules:
   - delete
   - get
   - list
+  - update
   - watch
+- apiGroups:
+  - leash.simplyzee.dev
+  resources:
+  - toolapprovals
+  verbs:
+  - get
+  - list
+  - update
 - apiGroups:
   - networking.k8s.io
   resources:

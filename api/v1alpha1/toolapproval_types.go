@@ -97,6 +97,7 @@ type ToolApprovalSpec struct {
 
 // +kubebuilder:object:root=true
 // +kubebuilder:resource:shortName=tap,categories=leash
+// +kubebuilder:deprecatedversion:warning="leash.simplyzee.dev/v1alpha1 ToolApproval is deprecated; use leash.simplyzee.dev/v1"
 // +kubebuilder:printcolumn:name="Decision",type=string,JSONPath=`.spec.decision`
 // +kubebuilder:printcolumn:name="Server",type=string,JSONPath=`.spec.server`
 // +kubebuilder:printcolumn:name="Tool",type=string,JSONPath=`.spec.tool`

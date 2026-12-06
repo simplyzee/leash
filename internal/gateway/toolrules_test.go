@@ -13,15 +13,15 @@ import (
 
 	"k8s.io/apimachinery/pkg/types"
 
-	leashv1alpha1 "github.com/simplyzee/leash/api/v1alpha1"
+	leashv1 "github.com/simplyzee/leash/api/v1"
 	"github.com/simplyzee/leash/internal/audit"
 )
 
 var policyUIDs atomic.Int64
 
 // rulesPolicy has a fresh UID each time: compiled rules are cached by UID and generation.
-func rulesPolicy(rules ...leashv1alpha1.ToolRule) *leashv1alpha1.AgentPolicy {
-	return testPolicy(func(p *leashv1alpha1.AgentPolicy) {
+func rulesPolicy(rules ...leashv1.ToolRule) *leashv1.AgentPolicy {
+	return testPolicy(func(p *leashv1.AgentPolicy) {
 		p.UID = types.UID(fmt.Sprintf("uid-%d", policyUIDs.Add(1)))
 		p.Generation = 1
 		p.Spec.MCP.Servers[0].AllowTools = []string{"get_*", "merge_pull_request", "run_command"}
@@ -30,15 +30,15 @@ func rulesPolicy(rules ...leashv1alpha1.ToolRule) *leashv1alpha1.AgentPolicy {
 }
 
 var (
-	ourRepos = leashv1alpha1.ToolRule{
+	ourRepos = leashv1.ToolRule{
 		Name: "our-repos-only", Tools: []string{"merge_pull_request", "get_*"},
 		When:   `!(args.owner == "simplyzee" && args.repo == "leash")`,
-		Action: leashv1alpha1.ToolRuleDeny, Message: "only simplyzee/leash",
+		Action: leashv1.ToolRuleDeny, Message: "only simplyzee/leash",
 	}
-	holdRm = leashv1alpha1.ToolRule{
+	holdRm = leashv1.ToolRule{
 		Name: "hold-rm", Tools: []string{"run_command", "delete_*", "create_issue"},
 		When:   `args.command.startsWith("rm ")`,
-		Action: leashv1alpha1.ToolRuleRequireApproval,
+		Action: leashv1.ToolRuleRequireApproval,
 	}
 )
 
@@ -72,7 +72,7 @@ func TestToolCallDecision(t *testing.T) {
 }
 
 func TestToolCallDecisionInvalidRules(t *testing.T) {
-	p := rulesPolicy(leashv1alpha1.ToolRule{Name: "typo", Tools: []string{"run_command"}, When: `args.command ==`, Action: leashv1alpha1.ToolRuleDeny})
+	p := rulesPolicy(leashv1.ToolRule{Name: "typo", Tools: []string{"run_command"}, When: `args.command ==`, Action: leashv1.ToolRuleDeny})
 	// Every call to the server is denied, even tools the broken rule doesn't name.
 	for _, tool := range []string{"run_command", "get_issue"} {
 		d, reason, _ := ToolCallDecision(p, "github", tool, json.RawMessage(`{}`))

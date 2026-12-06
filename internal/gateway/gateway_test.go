@@ -20,7 +20,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 
-	leashv1alpha1 "github.com/simplyzee/leash/api/v1alpha1"
+	leashv1 "github.com/simplyzee/leash/api/v1"
 )
 
 // ---- fakes ----
@@ -34,16 +34,16 @@ func (r *staticResolver) Resolve(context.Context, string) (*Caller, error) { ret
 
 type memStore struct {
 	mu    sync.Mutex
-	saved map[types.NamespacedName]leashv1alpha1.TokenUsage
+	saved map[types.NamespacedName]leashv1.TokenUsage
 }
 
-func (m *memStore) Add(_ context.Context, k types.NamespacedName, delta leashv1alpha1.TokenUsage, limits Limits) (leashv1alpha1.TokenUsage, error) {
+func (m *memStore) Add(_ context.Context, k types.NamespacedName, delta leashv1.TokenUsage, limits Limits) (leashv1.TokenUsage, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.saved == nil {
-		m.saved = map[types.NamespacedName]leashv1alpha1.TokenUsage{}
+		m.saved = map[types.NamespacedName]leashv1.TokenUsage{}
 	}
-	var stored *leashv1alpha1.TokenUsage
+	var stored *leashv1.TokenUsage
 	if u, ok := m.saved[k]; ok {
 		stored = &u
 	}
@@ -53,7 +53,7 @@ func (m *memStore) Add(_ context.Context, k types.NamespacedName, delta leashv1a
 }
 
 // policyFrom returns p with status.usage as the store has it, like a replica's cache would.
-func (m *memStore) policyFrom(p *leashv1alpha1.AgentPolicy) *leashv1alpha1.AgentPolicy {
+func (m *memStore) policyFrom(p *leashv1.AgentPolicy) *leashv1.AgentPolicy {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	p = p.DeepCopy()
@@ -104,14 +104,14 @@ func (u *upstream) calls() int {
 	return len(u.requests)
 }
 
-func testPolicy(mutate func(*leashv1alpha1.AgentPolicy)) *leashv1alpha1.AgentPolicy {
+func testPolicy(mutate func(*leashv1.AgentPolicy)) *leashv1.AgentPolicy {
 	budget := int64(1000)
-	p := &leashv1alpha1.AgentPolicy{
+	p := &leashv1.AgentPolicy{
 		ObjectMeta: metav1.ObjectMeta{Name: "claude", Namespace: "agents"},
-		Spec: leashv1alpha1.AgentPolicySpec{
+		Spec: leashv1.AgentPolicySpec{
 			AgentSelector: metav1.LabelSelector{MatchLabels: map[string]string{"app": "claude-agent"}},
-			Models:        &leashv1alpha1.ModelPolicy{Allow: []string{"claude-sonnet-*", "gpt-4.1-mini"}, DailyTokenBudget: &budget},
-			MCP: &leashv1alpha1.MCPPolicy{Servers: []leashv1alpha1.MCPServerRule{{
+			Models:        &leashv1.ModelPolicy{Allow: []string{"claude-sonnet-*", "gpt-4.1-mini"}, DailyTokenBudget: &budget},
+			MCP: &leashv1.MCPPolicy{Servers: []leashv1.MCPServerRule{{
 				Name:            "github",
 				DenyTools:       []string{"delete_*"},
 				RequireApproval: []string{"merge_pull_request"},
@@ -130,11 +130,11 @@ type harness struct {
 	budget   *Budget
 	store    *memStore
 	approver *fakeApprover
-	policy   *leashv1alpha1.AgentPolicy
+	policy   *leashv1.AgentPolicy
 	audit    *memSink
 }
 
-func newHarness(t *testing.T, policy *leashv1alpha1.AgentPolicy, providerURL, mcpURL string) *harness {
+func newHarness(t *testing.T, policy *leashv1.AgentPolicy, providerURL, mcpURL string) *harness {
 	t.Helper()
 	yaml := fmt.Sprintf(`
 providers:
@@ -156,7 +156,7 @@ mcpServers:
 
 // newHarnessWithConfig runs a gateway with the given config, reading
 // credentials from env.
-func newHarnessWithConfig(t *testing.T, policy *leashv1alpha1.AgentPolicy, yaml string, env map[string]string) *harness {
+func newHarnessWithConfig(t *testing.T, policy *leashv1.AgentPolicy, yaml string, env map[string]string) *harness {
 	t.Helper()
 	cfg, err := ParseConfig([]byte(yaml), func(k string) string { return env[k] })
 	if err != nil {
@@ -276,9 +276,9 @@ func TestModelBudgetExhausted(t *testing.T) {
 
 func TestModelFrozenAndNoModelsSection(t *testing.T) {
 	up := newUpstream(t, "application/json", `{}`)
-	for name, mutate := range map[string]func(*leashv1alpha1.AgentPolicy){
-		"frozen":    func(p *leashv1alpha1.AgentPolicy) { p.Spec.Frozen = true },
-		"no models": func(p *leashv1alpha1.AgentPolicy) { p.Spec.Models = nil },
+	for name, mutate := range map[string]func(*leashv1.AgentPolicy){
+		"frozen":    func(p *leashv1.AgentPolicy) { p.Spec.Frozen = true },
+		"no models": func(p *leashv1.AgentPolicy) { p.Spec.Models = nil },
 	} {
 		t.Run(name, func(t *testing.T) {
 			h := newHarness(t, testPolicy(mutate), up.URL, up.URL)
@@ -395,7 +395,7 @@ func TestMCPAllowedToolForwarded(t *testing.T) {
 
 func TestMCPUnlistedServerRefused(t *testing.T) {
 	up := newUpstream(t, "application/json", `{}`)
-	h := newHarness(t, testPolicy(func(p *leashv1alpha1.AgentPolicy) {
+	h := newHarness(t, testPolicy(func(p *leashv1.AgentPolicy) {
 		p.Spec.MCP.Servers[0].Name = "jira"
 	}), up.URL, up.URL)
 
@@ -502,7 +502,7 @@ func TestMCPApproval(t *testing.T) {
 // ---- rules ----
 
 func TestToolDecision(t *testing.T) {
-	p := testPolicy(func(p *leashv1alpha1.AgentPolicy) {
+	p := testPolicy(func(p *leashv1.AgentPolicy) {
 		p.Spec.MCP.Servers[0].AllowTools = []string{"get_*", "list_*"}
 	})
 	cases := []struct {
@@ -525,7 +525,7 @@ func TestToolDecision(t *testing.T) {
 // ---- budget ----
 
 // check is the token-budget view of Budget.Check.
-func check(b *Budget, p *leashv1alpha1.AgentPolicy) (ok bool, used, limit int64) {
+func check(b *Budget, p *leashv1.AgentPolicy) (ok bool, used, limit int64) {
 	st := b.Check(p)
 	if st.Limits.Tokens != nil {
 		limit = *st.Limits.Tokens
@@ -535,7 +535,7 @@ func check(b *Budget, p *leashv1alpha1.AgentPolicy) (ok bool, used, limit int64)
 
 func TestBudgetDayRolloverAndPersistence(t *testing.T) {
 	key := types.NamespacedName{Namespace: "agents", Name: "claude"}
-	store := &memStore{saved: map[types.NamespacedName]leashv1alpha1.TokenUsage{
+	store := &memStore{saved: map[types.NamespacedName]leashv1.TokenUsage{
 		key: {Day: "2026-11-28", InputTokens: 600, OutputTokens: 300, TotalTokens: 900},
 	}}
 	b := NewBudget(store)
@@ -619,8 +619,8 @@ func TestBudgetSharedAcrossReplicas(t *testing.T) {
 
 func TestMergeUsage(t *testing.T) {
 	limit := int64(100)
-	d := func(day string, in int64) leashv1alpha1.TokenUsage {
-		return leashv1alpha1.TokenUsage{Day: day, InputTokens: in, TotalTokens: in}
+	d := func(day string, in int64) leashv1.TokenUsage {
+		return leashv1.TokenUsage{Day: day, InputTokens: in, TotalTokens: in}
 	}
 	if u := MergeUsage(nil, d("2026-11-28", 50), Limits{Tokens: &limit}); u.TotalTokens != 50 || u.Exhausted {
 		t.Fatalf("nil: %+v", u)
@@ -641,7 +641,7 @@ func TestMergeUsage(t *testing.T) {
 
 func TestBudgetUnlimited(t *testing.T) {
 	b := NewBudget(&memStore{})
-	p := testPolicy(func(p *leashv1alpha1.AgentPolicy) { p.Spec.Models.DailyTokenBudget = nil })
+	p := testPolicy(func(p *leashv1.AgentPolicy) { p.Spec.Models.DailyTokenBudget = nil })
 	b.Add(p, 1_000_000, 1_000_000, 0)
 	if ok, _, limit := check(b, p); !ok || limit != 0 {
 		t.Fatal("no budget means no limit")

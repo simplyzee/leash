@@ -26,7 +26,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	leashv1alpha1 "github.com/simplyzee/leash/api/v1alpha1"
+	leashv1 "github.com/simplyzee/leash/api/v1"
 	"github.com/simplyzee/leash/internal/money"
 )
 
@@ -92,9 +92,9 @@ func Run(ctx context.Context, env *Env, command string, args []string) error {
 	case "approvals":
 		return env.approvals(ctx, args)
 	case "approve":
-		return env.decide(ctx, args, leashv1alpha1.DecisionApproved)
+		return env.decide(ctx, args, leashv1.DecisionApproved)
 	case "deny":
-		return env.decide(ctx, args, leashv1alpha1.DecisionDenied)
+		return env.decide(ctx, args, leashv1.DecisionDenied)
 	case "freeze":
 		return env.setFrozen(ctx, args, true)
 	case "unfreeze":
@@ -150,7 +150,7 @@ func (env *Env) status(ctx context.Context, args []string) error {
 		return usagef("status takes no arguments")
 	}
 
-	var policies leashv1alpha1.AgentPolicyList
+	var policies leashv1.AgentPolicyList
 	if err := env.Client.List(ctx, &policies, env.listOpts()...); err != nil {
 		return err
 	}
@@ -158,17 +158,17 @@ func (env *Env) status(ctx context.Context, args []string) error {
 		env.noneFound("AgentPolicies")
 		return nil
 	}
-	var runs leashv1alpha1.AgentRunList
+	var runs leashv1.AgentRunList
 	if err := env.Client.List(ctx, &runs, env.listOpts()...); err != nil && !meta.IsNoMatchError(err) {
 		return err
 	}
-	var approvals leashv1alpha1.ToolApprovalList
+	var approvals leashv1.ToolApprovalList
 	if err := env.Client.List(ctx, &approvals, env.listOpts()...); err != nil && !meta.IsNoMatchError(err) {
 		return err
 	}
 	running := map[types.NamespacedName]int{}
 	for _, r := range runs.Items {
-		if r.Status.Phase != leashv1alpha1.RunCompleted {
+		if r.Status.Phase != leashv1.RunCompleted {
 			running[types.NamespacedName{Namespace: r.Namespace, Name: r.Spec.Policy}]++
 		}
 	}
@@ -179,7 +179,7 @@ func (env *Env) status(ctx context.Context, args []string) error {
 		}
 	}
 
-	sortByNamespaceName(policies.Items, func(p leashv1alpha1.AgentPolicy) (string, string) { return p.Namespace, p.Name })
+	sortByNamespaceName(policies.Items, func(p leashv1.AgentPolicy) (string, string) { return p.Namespace, p.Name })
 	today := env.Now().UTC().Format("2006-01-02")
 	w := env.table()
 	header := "NAME\tPHASE\tBACKEND\tTOKENS TODAY\tAGENTS\tAPPROVALS\tNOTES"
@@ -201,7 +201,7 @@ func (env *Env) status(ctx context.Context, args []string) error {
 
 // tokens shows today's tokens, and spend when there is any or a cost budget:
 // "1.2M / 2M (60%), $18.42 / $25.00 (74%)".
-func tokens(p *leashv1alpha1.AgentPolicy, today string) string {
+func tokens(p *leashv1.AgentPolicy, today string) string {
 	var used, spent int64
 	if u := p.Status.Usage; u != nil && u.Day == today {
 		used, spent = u.TotalTokens, u.CostMicros
@@ -221,9 +221,9 @@ func tokens(p *leashv1alpha1.AgentPolicy, today string) string {
 	return out
 }
 
-func (env *Env) notes(p *leashv1alpha1.AgentPolicy) string {
+func (env *Env) notes(p *leashv1.AgentPolicy) string {
 	var out []string
-	if p.Status.Phase == leashv1alpha1.PhaseFrozen && p.Status.FrozenAt != nil {
+	if p.Status.Phase == leashv1.PhaseFrozen && p.Status.FrozenAt != nil {
 		out = append(out, "frozen since "+p.Status.FrozenAt.UTC().Format("2006-01-02 15:04Z"))
 	}
 	if n := len(p.Status.ScaledDown); n > 0 {
@@ -237,13 +237,13 @@ func (env *Env) notes(p *leashv1alpha1.AgentPolicy) string {
 			out = append(out, fmt.Sprintf("rate limited %s ago (%s)", ago.Round(time.Second), rl.Limit))
 		}
 	}
-	if c := meta.FindStatusCondition(p.Status.Conditions, leashv1alpha1.ConditionDegraded); c != nil && c.Status == "True" {
+	if c := meta.FindStatusCondition(p.Status.Conditions, leashv1.ConditionDegraded); c != nil && c.Status == "True" {
 		out = append(out, "degraded: "+c.Message)
 	}
-	if c := meta.FindStatusCondition(p.Status.Conditions, leashv1alpha1.ConditionEgressWidened); c != nil && c.Status == "True" {
+	if c := meta.FindStatusCondition(p.Status.Conditions, leashv1.ConditionEgressWidened); c != nil && c.Status == "True" {
 		out = append(out, "widened: "+c.Message)
 	}
-	if c := meta.FindStatusCondition(p.Status.Conditions, leashv1alpha1.ConditionReady); c != nil && c.Status == "False" {
+	if c := meta.FindStatusCondition(p.Status.Conditions, leashv1.ConditionReady); c != nil && c.Status == "False" {
 		out = append(out, c.Message)
 	}
 	return strings.Join(out, "; ")
@@ -263,7 +263,7 @@ func (env *Env) runs(ctx context.Context, args []string) error {
 	if *policy != "" {
 		opts = append(opts, client.MatchingLabels{"leash.simplyzee.dev/policy": *policy})
 	}
-	var list leashv1alpha1.AgentRunList
+	var list leashv1.AgentRunList
 	if err := env.Client.List(ctx, &list, opts...); err != nil {
 		return err
 	}
@@ -298,7 +298,7 @@ func (env *Env) runs(ctx context.Context, args []string) error {
 	return w.Flush()
 }
 
-func lastActivity(r *leashv1alpha1.AgentRun) time.Time {
+func lastActivity(r *leashv1.AgentRun) time.Time {
 	if r.Status.LastActivity != nil {
 		return r.Status.LastActivity.Time
 	}
@@ -307,7 +307,7 @@ func lastActivity(r *leashv1alpha1.AgentRun) time.Time {
 
 // ---- approvals ----
 
-func (env *Env) isPending(a *leashv1alpha1.ToolApproval) bool {
+func (env *Env) isPending(a *leashv1.ToolApproval) bool {
 	return a.Spec.Decision == "" && (a.Spec.ExpiresAt == nil || a.Spec.ExpiresAt.After(env.Now()))
 }
 
@@ -319,11 +319,11 @@ func (env *Env) approvals(ctx context.Context, args []string) error {
 	} else if len(pos) > 0 {
 		return usagef("approvals takes no arguments")
 	}
-	var list leashv1alpha1.ToolApprovalList
+	var list leashv1.ToolApprovalList
 	if err := env.Client.List(ctx, &list, env.listOpts()...); err != nil {
 		return err
 	}
-	var items []leashv1alpha1.ToolApproval
+	var items []leashv1.ToolApproval
 	for _, a := range list.Items {
 		if *all || env.isPending(&a) {
 			items = append(items, a)
@@ -354,7 +354,7 @@ func (env *Env) approvals(ctx context.Context, args []string) error {
 		}
 		switch {
 		case a.Spec.Decision != "":
-			state = a.Spec.Decision
+			state = string(a.Spec.Decision)
 		case !env.isPending(&a):
 			state = "Expired"
 		}
@@ -374,9 +374,9 @@ func (env *Env) approvals(ctx context.Context, args []string) error {
 	return nil
 }
 
-func (env *Env) decide(ctx context.Context, args []string, decision string) error {
+func (env *Env) decide(ctx context.Context, args []string, decision leashv1.ToolApprovalDecision) error {
 	verb := "approve"
-	if decision == leashv1alpha1.DecisionDenied {
+	if decision == leashv1.DecisionDenied {
 		verb = "deny"
 	}
 	fs := flag.NewFlagSet(verb, flag.ContinueOnError)
@@ -389,7 +389,7 @@ func (env *Env) decide(ctx context.Context, args []string, decision string) erro
 		return usagef("%s takes one ToolApproval name (see kubectl leash approvals)", verb)
 	}
 	key := types.NamespacedName{Namespace: env.Namespace, Name: strings.TrimPrefix(pos[0], "toolapproval.leash.simplyzee.dev/")}
-	a := &leashv1alpha1.ToolApproval{}
+	a := &leashv1.ToolApproval{}
 	if err := env.Client.Get(ctx, key, a); err != nil {
 		if apierrors.IsNotFound(err) {
 			return fmt.Errorf("no ToolApproval %s in namespace %s", key.Name, key.Namespace)
@@ -397,7 +397,7 @@ func (env *Env) decide(ctx context.Context, args []string, decision string) erro
 		return err
 	}
 	if a.Spec.Decision != "" {
-		return fmt.Errorf("%s was already %s", key.Name, strings.ToLower(a.Spec.Decision))
+		return fmt.Errorf("%s was already %s", key.Name, strings.ToLower(string(a.Spec.Decision)))
 	}
 	if !env.isPending(a) {
 		return fmt.Errorf("%s has expired: the agent's call was already refused", key.Name)
@@ -408,7 +408,7 @@ func (env *Env) decide(ctx context.Context, args []string, decision string) erro
 	}
 	r := *reason
 	if r == "" {
-		r = fmt.Sprintf("%s by %s via kubectl leash", strings.ToLower(decision), who)
+		r = fmt.Sprintf("%s by %s via kubectl leash", strings.ToLower(string(decision)), who)
 	}
 	now := metav1.NewTime(env.Now().UTC().Truncate(time.Second))
 	patch, _ := json.Marshal(map[string]interface{}{"spec": map[string]interface{}{
@@ -458,7 +458,7 @@ func (env *Env) setFrozen(ctx context.Context, args []string, frozen bool) error
 		return usagef("%s takes one AgentPolicy name", verb)
 	}
 	key := types.NamespacedName{Namespace: env.Namespace, Name: strings.TrimPrefix(pos[0], "agentpolicy.leash.simplyzee.dev/")}
-	p := &leashv1alpha1.AgentPolicy{}
+	p := &leashv1.AgentPolicy{}
 	if err := env.Client.Get(ctx, key, p); err != nil {
 		if apierrors.IsNotFound(err) {
 			return fmt.Errorf("no AgentPolicy %s in namespace %s", key.Name, key.Namespace)
@@ -475,9 +475,9 @@ func (env *Env) setFrozen(ctx context.Context, args []string, frozen bool) error
 			return err
 		}
 	}
-	want := leashv1alpha1.PhaseEnforced
+	want := leashv1.PhaseEnforced
 	if frozen {
-		want = leashv1alpha1.PhaseFrozen
+		want = leashv1.PhaseFrozen
 	}
 	if !*wait {
 		fmt.Fprintf(env.Out, "AgentPolicy %s: %s requested\n", key.Name, verb)
@@ -496,7 +496,7 @@ func (env *Env) setFrozen(ctx context.Context, args []string, frozen bool) error
 		if p.Status.Phase == want && p.Status.ObservedGeneration >= p.Generation {
 			break
 		}
-		if p.Status.Phase == leashv1alpha1.PhaseError && p.Status.ObservedGeneration >= p.Generation {
+		if p.Status.Phase == leashv1.PhaseError && p.Status.ObservedGeneration >= p.Generation {
 			return fmt.Errorf("AgentPolicy %s is in Error: %s", key.Name, env.notes(p))
 		}
 		if !env.Now().Before(deadline) {
@@ -523,7 +523,7 @@ func (env *Env) setFrozen(ctx context.Context, args []string, frozen bool) error
 
 // reportIdentities says what happened to Vault credentials tied to the policy.
 func (env *Env) reportIdentities(ctx context.Context, policy types.NamespacedName, frozen bool) error {
-	var ids leashv1alpha1.AgentIdentityList
+	var ids leashv1.AgentIdentityList
 	if err := env.Client.List(ctx, &ids, client.InNamespace(policy.Namespace)); err != nil {
 		if meta.IsNoMatchError(err) {
 			return nil
@@ -535,11 +535,11 @@ func (env *Env) reportIdentities(ctx context.Context, policy types.NamespacedNam
 			continue
 		}
 		switch {
-		case frozen && id.Status.Phase == leashv1alpha1.PhaseFrozen:
+		case frozen && id.Status.Phase == leashv1.PhaseFrozen:
 			fmt.Fprintf(env.Out, "AgentIdentity %s is Frozen: its Vault entity is disabled, so tokens it already issued are rejected.\n", id.Name)
 		case frozen:
 			fmt.Fprintf(env.Out, "AgentIdentity %s: its Vault entity will be disabled when the operator reconciles it (phase %s).\n", id.Name, dash(id.Status.Phase))
-		case id.Status.Phase == leashv1alpha1.PhaseActive:
+		case id.Status.Phase == leashv1.PhaseActive:
 			fmt.Fprintf(env.Out, "AgentIdentity %s is Active: its Vault entity is enabled again.\n", id.Name)
 		default:
 			fmt.Fprintf(env.Out, "AgentIdentity %s: its Vault entity will be re-enabled when the operator reconciles it (phase %s).\n", id.Name, dash(id.Status.Phase))
@@ -550,11 +550,11 @@ func (env *Env) reportIdentities(ctx context.Context, policy types.NamespacedNam
 
 // ---- formatting ----
 
-func dash(s string) string {
+func dash[S ~string](s S) string {
 	if s == "" {
 		return "-"
 	}
-	return s
+	return string(s)
 }
 
 func countOrDash(n int, word string) string {
@@ -646,7 +646,7 @@ func IsUsage(err error) bool {
 	return errors.As(err, &u)
 }
 
-func runTokens(st leashv1alpha1.AgentRunStatus) string {
+func runTokens(st leashv1.AgentRunStatus) string {
 	if st.CostMicros > 0 {
 		return human(st.Tokens.Total) + ", $" + money.FormatUSD(st.CostMicros)
 	}

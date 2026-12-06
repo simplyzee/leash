@@ -21,7 +21,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/log/zap"
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 
-	leashv1alpha1 "github.com/simplyzee/leash/api/v1alpha1"
+	leashv1 "github.com/simplyzee/leash/api/v1"
 	"github.com/simplyzee/leash/internal/audit"
 	"github.com/simplyzee/leash/internal/controller"
 	"github.com/simplyzee/leash/internal/vault"
@@ -34,7 +34,7 @@ var (
 
 func init() {
 	utilruntime.Must(clientgoscheme.AddToScheme(scheme))
-	utilruntime.Must(leashv1alpha1.AddToScheme(scheme))
+	utilruntime.Must(leashv1.AddToScheme(scheme))
 }
 
 func main() {
@@ -50,6 +50,7 @@ func main() {
 		vaultTokenPath       string
 		vaultAllowedPaths    string
 		vaultSweepInterval   time.Duration
+		migrateStorage       bool
 		gatewayNamespace     string
 		gatewayLabel         string
 		gatewayPort          int
@@ -71,6 +72,8 @@ func main() {
 		"Comma-separated Vault paths AgentIdentities may grant: prefixes ending in / or exact paths, with {namespace} for the identity's namespace. Empty: AgentIdentities get no Vault access.")
 	flag.DurationVar(&vaultSweepInterval, "vault-token-sweep-interval", 30*time.Second,
 		"How often Leash revokes the Vault tokens of exited agent pods (AgentIdentities with vault.authMethod jwt). 0 disables.")
+	flag.BoolVar(&migrateStorage, "migrate-storage", true,
+		"Rewrite Leash objects still stored as v1alpha1 so they're stored as v1, then drop v1alpha1 from the CRDs' storedVersions.")
 	flag.StringVar(&gatewayNamespace, "gateway-namespace", "leash-system",
 		"Namespace of the Leash gateway. Policies with spec.models or spec.mcp are allowed egress to it. Empty disables.")
 	flag.StringVar(&gatewayLabel, "gateway-label", "app.kubernetes.io/name=leash-gateway", "Label (key=value) selecting the gateway pods.")
@@ -117,7 +120,7 @@ func main() {
 		os.Exit(1)
 	}
 	setupLog.Info("network backend selected", "backend", backend.Name(), "mode", networkBackend, "reason", choice.Reason)
-	if backend.Name() == leashv1alpha1.BackendKubernetes {
+	if backend.Name() == string(leashv1.BackendKubernetes) {
 		setupLog.Info("Cilium not in use: FQDN rules will be blocked and reported as Degraded; use egress.cidrs for external destinations")
 	}
 
@@ -185,6 +188,17 @@ func main() {
 	}).SetupWithManager(ctx, mgr); err != nil {
 		setupLog.Error(err, "unable to create controller", "controller", "AgentIdentity")
 		os.Exit(1)
+	}
+
+	if migrateStorage {
+		if err := mgr.Add(&controller.StorageMigrator{
+			Client: mgr.GetClient(),
+			Reader: mgr.GetAPIReader(),
+			Log:    ctrl.Log.WithName("storage-migration"),
+		}); err != nil {
+			setupLog.Error(err, "unable to add the storage migration")
+			os.Exit(1)
+		}
 	}
 
 	if vaultTokens != nil && vaultSweepInterval > 0 {

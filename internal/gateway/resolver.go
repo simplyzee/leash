@@ -16,7 +16,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	leashv1alpha1 "github.com/simplyzee/leash/api/v1alpha1"
+	leashv1 "github.com/simplyzee/leash/api/v1"
 )
 
 // PodIPIndex indexes pods by their IPs.
@@ -46,7 +46,7 @@ type Caller struct {
 	Pod            types.NamespacedName
 	PodUID         types.UID
 	ServiceAccount string
-	Policy         *leashv1alpha1.AgentPolicy
+	Policy         *leashv1.AgentPolicy
 }
 
 // CallerError means the request could not be tied to exactly one agent and policy.
@@ -86,11 +86,11 @@ func (r *KubeResolver) Resolve(ctx context.Context, ip string) (*Caller, error) 
 	}
 	pod := live[0]
 
-	var policies leashv1alpha1.AgentPolicyList
+	var policies leashv1.AgentPolicyList
 	if err := r.Client.List(ctx, &policies, client.InNamespace(pod.Namespace)); err != nil {
 		return nil, fmt.Errorf("listing AgentPolicies in %s: %w", pod.Namespace, err)
 	}
-	var matched []*leashv1alpha1.AgentPolicy
+	var matched []*leashv1.AgentPolicy
 	for i := range policies.Items {
 		p := &policies.Items[i]
 		sel, err := metav1.LabelSelectorAsSelector(&p.Spec.AgentSelector)

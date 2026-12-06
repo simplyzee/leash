@@ -32,7 +32,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/envtest"
 
-	leashv1alpha1 "github.com/simplyzee/leash/api/v1alpha1"
+	leashv1 "github.com/simplyzee/leash/api/v1"
 	"github.com/simplyzee/leash/internal/controller"
 	"github.com/simplyzee/leash/internal/gateway"
 )
@@ -49,7 +49,7 @@ func TestMain(m *testing.M) {
 	if err := clientgoscheme.AddToScheme(scheme); err != nil {
 		panic(err)
 	}
-	if err := leashv1alpha1.AddToScheme(scheme); err != nil {
+	if err := leashv1.AddToScheme(scheme); err != nil {
 		panic(err)
 	}
 	env := &envtest.Environment{
@@ -73,27 +73,27 @@ func TestMain(m *testing.M) {
 	os.Exit(code)
 }
 
-func validPolicy(name string) *leashv1alpha1.AgentPolicy {
-	return &leashv1alpha1.AgentPolicy{
+func validPolicy(name string) *leashv1.AgentPolicy {
+	return &leashv1.AgentPolicy{
 		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: ns},
-		Spec: leashv1alpha1.AgentPolicySpec{
+		Spec: leashv1.AgentPolicySpec{
 			AgentSelector: metav1.LabelSelector{MatchLabels: map[string]string{"app": "agent"}},
-			Egress: leashv1alpha1.EgressSpec{
-				FQDNs:     []leashv1alpha1.FQDNRule{{MatchName: "api.anthropic.com"}},
-				Endpoints: []leashv1alpha1.EndpointRule{{Namespace: "mcp", Selector: metav1.LabelSelector{MatchLabels: map[string]string{"app": "mcp"}}, Ports: []int32{8080}}},
-				CIDRs:     []leashv1alpha1.CIDRRule{{CIDR: "10.0.0.0/8", Except: []string{"10.1.0.0/16"}}},
+			Egress: leashv1.EgressSpec{
+				FQDNs:     []leashv1.FQDNRule{{MatchName: "api.anthropic.com"}},
+				Endpoints: []leashv1.EndpointRule{{Namespace: "mcp", Selector: metav1.LabelSelector{MatchLabels: map[string]string{"app": "mcp"}}, Ports: []int32{8080}}},
+				CIDRs:     []leashv1.CIDRRule{{CIDR: "10.0.0.0/8", Except: []string{"10.1.0.0/16"}}},
 			},
-			Models: &leashv1alpha1.ModelPolicy{Allow: []string{"claude-sonnet-*"}},
+			Models: &leashv1.ModelPolicy{Allow: []string{"claude-sonnet-*"}},
 		},
 	}
 }
 
-func validIdentity(name string) *leashv1alpha1.AgentIdentity {
-	return &leashv1alpha1.AgentIdentity{
+func validIdentity(name string) *leashv1.AgentIdentity {
+	return &leashv1.AgentIdentity{
 		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: ns},
-		Spec: leashv1alpha1.AgentIdentitySpec{
+		Spec: leashv1.AgentIdentitySpec{
 			ServiceAccountName: "agent",
-			Vault:              &leashv1alpha1.VaultSpec{TTL: &metav1.Duration{Duration: 15 * time.Minute}, SecretPaths: []string{"secret/data/agents/*"}},
+			Vault:              &leashv1.VaultSpec{TTL: &metav1.Duration{Duration: 15 * time.Minute}, SecretPaths: []string{"secret/data/agents/*"}},
 		},
 	}
 }
@@ -115,43 +115,43 @@ func expectCreate(t *testing.T, obj client.Object, wantErr string) {
 func TestAgentPolicyValidation(t *testing.T) {
 	cases := []struct {
 		name    string
-		mutate  func(*leashv1alpha1.AgentPolicy)
+		mutate  func(*leashv1.AgentPolicy)
 		wantErr string
 	}{
 		{"valid", nil, ""},
-		{"empty selector", func(p *leashv1alpha1.AgentPolicy) { p.Spec.AgentSelector = metav1.LabelSelector{} }, "agentSelector must not be empty"},
-		{"fqdn with both fields", func(p *leashv1alpha1.AgentPolicy) {
-			p.Spec.Egress.FQDNs = []leashv1alpha1.FQDNRule{{MatchName: "a.com", MatchPattern: "*.a.com"}}
+		{"empty selector", func(p *leashv1.AgentPolicy) { p.Spec.AgentSelector = metav1.LabelSelector{} }, "agentSelector must not be empty"},
+		{"fqdn with both fields", func(p *leashv1.AgentPolicy) {
+			p.Spec.Egress.FQDNs = []leashv1.FQDNRule{{MatchName: "a.com", MatchPattern: "*.a.com"}}
 		}, "exactly one of matchName or matchPattern"},
-		{"fqdn with neither field", func(p *leashv1alpha1.AgentPolicy) { p.Spec.Egress.FQDNs = []leashv1alpha1.FQDNRule{{}} }, "exactly one of matchName or matchPattern"},
-		{"fqdn with a bad character", func(p *leashv1alpha1.AgentPolicy) {
-			p.Spec.Egress.FQDNs = []leashv1alpha1.FQDNRule{{MatchName: "evil.com\nmalicious"}}
+		{"fqdn with neither field", func(p *leashv1.AgentPolicy) { p.Spec.Egress.FQDNs = []leashv1.FQDNRule{{}} }, "exactly one of matchName or matchPattern"},
+		{"fqdn with a bad character", func(p *leashv1.AgentPolicy) {
+			p.Spec.Egress.FQDNs = []leashv1.FQDNRule{{MatchName: "evil.com\nmalicious"}}
 		}, "matchName"},
-		{"port out of range", func(p *leashv1alpha1.AgentPolicy) { p.Spec.Egress.Endpoints[0].Ports = []int32{70000} }, "ports"},
-		{"empty model allowlist", func(p *leashv1alpha1.AgentPolicy) { p.Spec.Models.Allow = nil }, "allow"},
-		{"approval timeout too long", func(p *leashv1alpha1.AgentPolicy) {
-			p.Spec.MCP = &leashv1alpha1.MCPPolicy{ApprovalTimeout: &metav1.Duration{Duration: 2 * time.Hour}, Servers: []leashv1alpha1.MCPServerRule{{Name: "github"}}}
+		{"port out of range", func(p *leashv1.AgentPolicy) { p.Spec.Egress.Endpoints[0].Ports = []int32{70000} }, "ports"},
+		{"empty model allowlist", func(p *leashv1.AgentPolicy) { p.Spec.Models.Allow = nil }, "allow"},
+		{"approval timeout too long", func(p *leashv1.AgentPolicy) {
+			p.Spec.MCP = &leashv1.MCPPolicy{ApprovalTimeout: &metav1.Duration{Duration: 2 * time.Hour}, Servers: []leashv1.MCPServerRule{{Name: "github"}}}
 		}, "approvalTimeout must be between 30s and 1h"},
-		{"mcp server listed twice", func(p *leashv1alpha1.AgentPolicy) {
-			p.Spec.MCP = &leashv1alpha1.MCPPolicy{Servers: []leashv1alpha1.MCPServerRule{{Name: "github"}, {Name: "github"}}}
+		{"mcp server listed twice", func(p *leashv1.AgentPolicy) {
+			p.Spec.MCP = &leashv1.MCPPolicy{Servers: []leashv1.MCPServerRule{{Name: "github"}, {Name: "github"}}}
 		}, "Duplicate value"},
-		{"too many denied tools", func(p *leashv1alpha1.AgentPolicy) {
-			p.Spec.MCP = &leashv1alpha1.MCPPolicy{Servers: []leashv1alpha1.MCPServerRule{{Name: "github", DenyTools: make([]string, 129)}}}
+		{"too many denied tools", func(p *leashv1.AgentPolicy) {
+			p.Spec.MCP = &leashv1.MCPPolicy{Servers: []leashv1.MCPServerRule{{Name: "github", DenyTools: make([]string, 129)}}}
 			for i := range p.Spec.MCP.Servers[0].DenyTools {
 				p.Spec.MCP.Servers[0].DenyTools[i] = fmt.Sprintf("tool_%d", i)
 			}
 		}, "denyTools"},
-		{"mcp server name too long", func(p *leashv1alpha1.AgentPolicy) {
-			p.Spec.MCP = &leashv1alpha1.MCPPolicy{Servers: []leashv1alpha1.MCPServerRule{{Name: strings.Repeat("g", 64)}}}
+		{"mcp server name too long", func(p *leashv1.AgentPolicy) {
+			p.Spec.MCP = &leashv1.MCPPolicy{Servers: []leashv1.MCPServerRule{{Name: strings.Repeat("g", 64)}}}
 		}, "name"},
-		{"too many cidr exceptions", func(p *leashv1alpha1.AgentPolicy) {
+		{"too many cidr exceptions", func(p *leashv1.AgentPolicy) {
 			except := make([]string, 33)
 			for i := range except {
 				except[i] = fmt.Sprintf("10.0.%d.0/24", i)
 			}
-			p.Spec.Egress.CIDRs = []leashv1alpha1.CIDRRule{{CIDR: "10.0.0.0/8", Except: except}}
+			p.Spec.Egress.CIDRs = []leashv1.CIDRRule{{CIDR: "10.0.0.0/8", Except: except}}
 		}, "except"},
-		{"empty model name", func(p *leashv1alpha1.AgentPolicy) { p.Spec.Models.Allow = []string{""} }, "allow"},
+		{"empty model name", func(p *leashv1.AgentPolicy) { p.Spec.Models.Allow = []string{""} }, "allow"},
 	}
 	for i, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -167,27 +167,27 @@ func TestAgentPolicyValidation(t *testing.T) {
 func TestAgentIdentityValidation(t *testing.T) {
 	cases := []struct {
 		name    string
-		mutate  func(*leashv1alpha1.AgentIdentity)
+		mutate  func(*leashv1.AgentIdentity)
 		wantErr string
 	}{
 		{"valid", nil, ""},
-		{"sys path", func(a *leashv1alpha1.AgentIdentity) { a.Spec.Vault.SecretPaths = []string{"sys/policies/acl/root"} }, "sys/, auth/ and identity/ paths are not allowed"},
-		{"identity path", func(a *leashv1alpha1.AgentIdentity) { a.Spec.Vault.SecretPaths = []string{"identity/entity/id/x"} }, "not allowed"},
-		{"leading glob", func(a *leashv1alpha1.AgentIdentity) { a.Spec.Vault.SecretPaths = []string{"*"} }, "secretPaths"},
-		{"glob mount", func(a *leashv1alpha1.AgentIdentity) { a.Spec.Vault.SecretPaths = []string{"*/data/x"} }, "secretPaths"},
-		{"hcl injection", func(a *leashv1alpha1.AgentIdentity) { a.Spec.Vault.SecretPaths = []string{`secret/x" {} path "sys/*`} }, "secretPaths"},
-		{"no paths", func(a *leashv1alpha1.AgentIdentity) { a.Spec.Vault.SecretPaths = nil }, "secretPaths"},
-		{"ttl too long", func(a *leashv1alpha1.AgentIdentity) { a.Spec.Vault.TTL = &metav1.Duration{Duration: 48 * time.Hour} }, "ttl must be between 1m and 24h"},
-		{"ttl too short", func(a *leashv1alpha1.AgentIdentity) { a.Spec.Vault.TTL = &metav1.Duration{Duration: 10 * time.Second} }, "ttl must be between 1m and 24h"},
-		{"revoke under a secret path", func(a *leashv1alpha1.AgentIdentity) {
+		{"sys path", func(a *leashv1.AgentIdentity) { a.Spec.Vault.SecretPaths = []string{"sys/policies/acl/root"} }, "sys/, auth/ and identity/ paths are not allowed"},
+		{"identity path", func(a *leashv1.AgentIdentity) { a.Spec.Vault.SecretPaths = []string{"identity/entity/id/x"} }, "not allowed"},
+		{"leading glob", func(a *leashv1.AgentIdentity) { a.Spec.Vault.SecretPaths = []string{"*"} }, "secretPaths"},
+		{"glob mount", func(a *leashv1.AgentIdentity) { a.Spec.Vault.SecretPaths = []string{"*/data/x"} }, "secretPaths"},
+		{"hcl injection", func(a *leashv1.AgentIdentity) { a.Spec.Vault.SecretPaths = []string{`secret/x" {} path "sys/*`} }, "secretPaths"},
+		{"no paths", func(a *leashv1.AgentIdentity) { a.Spec.Vault.SecretPaths = nil }, "secretPaths"},
+		{"ttl too long", func(a *leashv1.AgentIdentity) { a.Spec.Vault.TTL = &metav1.Duration{Duration: 48 * time.Hour} }, "ttl must be between 1m and 24h"},
+		{"ttl too short", func(a *leashv1.AgentIdentity) { a.Spec.Vault.TTL = &metav1.Duration{Duration: 10 * time.Second} }, "ttl must be between 1m and 24h"},
+		{"revoke under a secret path", func(a *leashv1.AgentIdentity) {
 			a.Spec.Vault.SecretPaths = []string{"database/creds/claude", "aws/creds/*"}
 			a.Spec.Vault.RevokeOnFreeze = []string{"database/creds/claude", "aws/creds/claude-agent"}
 		}, ""},
-		{"revoke sys", func(a *leashv1alpha1.AgentIdentity) {
+		{"revoke sys", func(a *leashv1.AgentIdentity) {
 			a.Spec.Vault.SecretPaths = []string{"secret/a"}
 			a.Spec.Vault.RevokeOnFreeze = []string{"sys/leases"}
 		}, "not allowed"},
-		{"revoke glob", func(a *leashv1alpha1.AgentIdentity) {
+		{"revoke glob", func(a *leashv1.AgentIdentity) {
 			a.Spec.Vault.SecretPaths = []string{"aws/creds/*"}
 			a.Spec.Vault.RevokeOnFreeze = []string{"aws/creds/*"}
 		}, "revokeOnFreeze"},
@@ -205,14 +205,14 @@ func TestAgentIdentityValidation(t *testing.T) {
 
 func TestToolApprovalDecisionIsFinal(t *testing.T) {
 	ctx := context.Background()
-	ta := &leashv1alpha1.ToolApproval{
+	ta := &leashv1.ToolApproval{
 		ObjectMeta: metav1.ObjectMeta{Name: "merge-pr", Namespace: ns},
-		Spec: leashv1alpha1.ToolApprovalSpec{Policy: "agent", Pod: "agent-0", Server: "github", Tool: "merge_pull_request",
+		Spec: leashv1.ToolApprovalSpec{Policy: "agent", Pod: "agent-0", Server: "github", Tool: "merge_pull_request",
 			Arguments: `{"repo":"leash","pr":42}`},
 	}
 	expectCreate(t, ta, "")
 
-	cur := &leashv1alpha1.ToolApproval{}
+	cur := &leashv1.ToolApproval{}
 	get := func() { t.Helper(); _ = k8s.Get(ctx, client.ObjectKeyFromObject(ta), cur) }
 
 	for field, change := range map[string]func(){
@@ -241,13 +241,13 @@ func TestToolApprovalDecisionIsFinal(t *testing.T) {
 	}
 
 	get()
-	cur.Spec.Decision = leashv1alpha1.DecisionApproved
+	cur.Spec.Decision = leashv1.DecisionApproved
 	if err := k8s.Update(ctx, cur); err != nil {
 		t.Fatalf("approving: %v", err)
 	}
 
 	get()
-	cur.Spec.Decision = leashv1alpha1.DecisionDenied
+	cur.Spec.Decision = leashv1.DecisionDenied
 	if err := k8s.Update(ctx, cur); err == nil || !strings.Contains(err.Error(), "decision is final") {
 		t.Fatalf("changing a made decision must be refused, got %v", err)
 	}
@@ -281,11 +281,11 @@ func TestKubernetesBackendAgainstAPIServer(t *testing.T) {
 	if len(np.Spec.Egress) != 4 {
 		t.Fatalf("want 4 egress rules, got %d: %+v", len(np.Spec.Egress), np.Spec.Egress)
 	}
-	got := &leashv1alpha1.AgentPolicy{}
+	got := &leashv1.AgentPolicy{}
 	if err := k8s.Get(ctx, req.NamespacedName, got); err != nil {
 		t.Fatal(err)
 	}
-	if got.Status.Phase != leashv1alpha1.PhaseEnforced || got.Status.ObservedGeneration != got.Generation {
+	if got.Status.Phase != leashv1.PhaseEnforced || got.Status.ObservedGeneration != got.Generation {
 		t.Fatalf("status = %+v", got.Status)
 	}
 
@@ -304,7 +304,7 @@ func TestKubernetesBackendAgainstAPIServer(t *testing.T) {
 	if err := k8s.Get(ctx, req.NamespacedName, got); err != nil {
 		t.Fatal(err)
 	}
-	if got.Status.Phase != leashv1alpha1.PhaseFrozen {
+	if got.Status.Phase != leashv1.PhaseFrozen {
 		t.Fatalf("phase = %s", got.Status.Phase)
 	}
 }
@@ -313,30 +313,30 @@ func TestAgentRunAgainstAPIServer(t *testing.T) {
 	ctx := context.Background()
 	store := &gateway.KubeRunStore{Client: k8s}
 	now := metav1.NewTime(time.Now().UTC().Truncate(time.Second))
-	run := &leashv1alpha1.AgentRun{
+	run := &leashv1.AgentRun{
 		ObjectMeta: metav1.ObjectMeta{Name: "agent-0", Namespace: ns},
-		Spec:       leashv1alpha1.AgentRunSpec{Policy: "claude", Pod: "agent-0", PodUID: "uid-1"},
-		Status: leashv1alpha1.AgentRunStatus{
+		Spec:       leashv1.AgentRunSpec{Policy: "claude", Pod: "agent-0", PodUID: "uid-1"},
+		Status: leashv1.AgentRunStatus{
 			StartedAt: &now, LastActivity: &now, ModelCalls: 2, ToolCalls: 1, Denied: 1,
-			Tokens:     leashv1alpha1.TokenCounts{Input: 10, Output: 5, Total: 15},
-			Models:     []leashv1alpha1.ModelUsage{{Name: "claude-sonnet-4-5", Calls: 2, InputTokens: 10, OutputTokens: 5}},
-			Tools:      []leashv1alpha1.ToolUsage{{Server: "github", Name: "get_issue", Calls: 1}},
-			LastDenial: &leashv1alpha1.Denial{Time: now, Kind: "mcp", Target: "github/delete_repo", Reason: "denied"},
+			Tokens:     leashv1.TokenCounts{Input: 10, Output: 5, Total: 15},
+			Models:     []leashv1.ModelUsage{{Name: "claude-sonnet-4-5", Calls: 2, InputTokens: 10, OutputTokens: 5}},
+			Tools:      []leashv1.ToolUsage{{Server: "github", Name: "get_issue", Calls: 1}},
+			LastDenial: &leashv1.Denial{Time: now, Kind: "mcp", Target: "github/delete_repo", Reason: "denied"},
 		},
 	}
 	if err := store.Add(ctx, run); err != nil {
 		t.Fatalf("add: %v", err)
 	}
 	// A second add patches status again (the run already exists).
-	run.Status = leashv1alpha1.AgentRunStatus{ModelCalls: 1}
+	run.Status = leashv1.AgentRunStatus{ModelCalls: 1}
 	if err := store.Add(ctx, run); err != nil {
 		t.Fatalf("second add: %v", err)
 	}
-	got := &leashv1alpha1.AgentRun{}
+	got := &leashv1.AgentRun{}
 	if err := k8s.Get(ctx, types.NamespacedName{Namespace: ns, Name: "agent-0"}, got); err != nil {
 		t.Fatal(err)
 	}
-	if got.Status.Phase != leashv1alpha1.RunRunning || got.Status.ModelCalls != 3 || got.Status.Tokens.Total != 15 ||
+	if got.Status.Phase != leashv1.RunRunning || got.Status.ModelCalls != 3 || got.Status.Tokens.Total != 15 ||
 		len(got.Status.Models) != 1 || len(got.Status.Tools) != 1 || got.Status.LastDenial == nil {
 		t.Fatalf("status = %+v", got.Status)
 	}
@@ -364,7 +364,7 @@ func TestAgentRunAgainstAPIServer(t *testing.T) {
 	if err := k8s.Get(ctx, types.NamespacedName{Namespace: ns, Name: "agent-0"}, got); err != nil {
 		t.Fatal(err)
 	}
-	if got.Status.Phase != leashv1alpha1.RunCompleted || got.Status.EndedAt == nil || got.Status.ModelCalls != 3 {
+	if got.Status.Phase != leashv1.RunCompleted || got.Status.EndedAt == nil || got.Status.ModelCalls != 3 {
 		t.Fatalf("after reconcile: %+v", got.Status)
 	}
 }
@@ -373,10 +373,10 @@ func TestAgentRunAgainstAPIServer(t *testing.T) {
 func TestSchemaDefaults(t *testing.T) {
 	ctx := context.Background()
 	p := validPolicy("defaults")
-	p.Spec.Egress.DNS = &leashv1alpha1.DNSServer{}
-	p.Spec.MCP = &leashv1alpha1.MCPPolicy{Servers: []leashv1alpha1.MCPServerRule{{Name: "github"}}}
+	p.Spec.Egress.DNS = &leashv1.DNSServer{}
+	p.Spec.MCP = &leashv1.MCPPolicy{Servers: []leashv1.MCPServerRule{{Name: "github"}}}
 	expectCreate(t, p, "")
-	got := &leashv1alpha1.AgentPolicy{}
+	got := &leashv1.AgentPolicy{}
 	if err := k8s.Get(ctx, client.ObjectKeyFromObject(p), got); err != nil {
 		t.Fatal(err)
 	}
@@ -393,7 +393,7 @@ func TestSchemaDefaults(t *testing.T) {
 		t.Errorf("approvalTimeout = %v", to)
 	}
 	r := got.Spec.MCP.Redaction
-	if r == nil || r.Enabled == nil || !*r.Enabled || r.Action != leashv1alpha1.RedactReplace ||
+	if r == nil || r.Enabled == nil || !*r.Enabled || r.Action != leashv1.RedactReplace ||
 		len(r.Detectors) != 1 || r.Detectors[0] != "default" {
 		t.Errorf("redaction = %+v", r)
 	}
@@ -401,7 +401,7 @@ func TestSchemaDefaults(t *testing.T) {
 	id := validIdentity("defaults")
 	id.Spec.Vault.TTL = nil
 	expectCreate(t, id, "")
-	gotID := &leashv1alpha1.AgentIdentity{}
+	gotID := &leashv1.AgentIdentity{}
 	if err := k8s.Get(ctx, client.ObjectKeyFromObject(id), gotID); err != nil {
 		t.Fatal(err)
 	}

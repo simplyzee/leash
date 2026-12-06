@@ -17,7 +17,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 
-	leashv1alpha1 "github.com/simplyzee/leash/api/v1alpha1"
+	leashv1 "github.com/simplyzee/leash/api/v1"
 	"github.com/simplyzee/leash/internal/audit"
 )
 
@@ -128,12 +128,12 @@ func TestAuditWriterLines(t *testing.T) {
 
 type memRunStore struct {
 	mu    sync.Mutex
-	saved map[types.NamespacedName]*leashv1alpha1.AgentRun
+	saved map[types.NamespacedName]*leashv1.AgentRun
 	fail  bool
 	adds  int
 }
 
-func (m *memRunStore) Add(_ context.Context, delta *leashv1alpha1.AgentRun) error {
+func (m *memRunStore) Add(_ context.Context, delta *leashv1.AgentRun) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.fail {
@@ -141,19 +141,19 @@ func (m *memRunStore) Add(_ context.Context, delta *leashv1alpha1.AgentRun) erro
 	}
 	m.adds++
 	if m.saved == nil {
-		m.saved = map[types.NamespacedName]*leashv1alpha1.AgentRun{}
+		m.saved = map[types.NamespacedName]*leashv1.AgentRun{}
 	}
 	key := types.NamespacedName{Namespace: delta.Namespace, Name: delta.Name}
 	run := m.saved[key]
 	if run == nil || run.Spec.PodUID != delta.Spec.PodUID {
-		run = &leashv1alpha1.AgentRun{ObjectMeta: delta.ObjectMeta, Spec: delta.Spec}
+		run = &leashv1.AgentRun{ObjectMeta: delta.ObjectMeta, Spec: delta.Spec}
 		m.saved[key] = run
 	}
 	run.Status = MergeRunStatus(run.Status, delta.Status)
 	return nil
 }
 
-func (m *memRunStore) get() *leashv1alpha1.AgentRun {
+func (m *memRunStore) get() *leashv1.AgentRun {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.saved[types.NamespacedName{Namespace: "agents", Name: "claude-0"}]
@@ -197,7 +197,7 @@ func TestRunRecorderCountsAndFlushes(t *testing.T) {
 	if st.ModelCalls != 1 || st.Tokens.Total != 40 || st.Tokens.Input != 30 || st.ToolCalls != 1 || st.Denied != 2 {
 		t.Fatalf("counts = %+v", st)
 	}
-	if st.Approvals != (leashv1alpha1.ApprovalCounts{Requested: 1, Approved: 1}) {
+	if st.Approvals != (leashv1.ApprovalCounts{Requested: 1, Approved: 1}) {
 		t.Fatalf("approvals = %+v", st.Approvals)
 	}
 	if len(st.Models) != 1 || st.Models[0].Calls != 1 || st.Models[0].InputTokens != 30 {
@@ -257,9 +257,9 @@ func TestRunRecordersShareARun(t *testing.T) {
 
 func TestMergeRunStatusKeepsOperatorFields(t *testing.T) {
 	ended := metav1.NewTime(time.Date(2026, 11, 28, 13, 0, 0, 0, time.UTC))
-	stored := leashv1alpha1.AgentRunStatus{Phase: leashv1alpha1.RunCompleted, EndedAt: &ended, Denied: 1}
-	got := MergeRunStatus(stored, leashv1alpha1.AgentRunStatus{Denied: 2})
-	if got.Phase != leashv1alpha1.RunCompleted || got.EndedAt == nil || got.Denied != 3 {
+	stored := leashv1.AgentRunStatus{Phase: leashv1.RunCompleted, EndedAt: &ended, Denied: 1}
+	got := MergeRunStatus(stored, leashv1.AgentRunStatus{Denied: 2})
+	if got.Phase != leashv1.RunCompleted || got.EndedAt == nil || got.Denied != 3 {
 		t.Fatalf("got %+v", got)
 	}
 }

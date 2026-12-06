@@ -18,7 +18,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	leashv1alpha1 "github.com/simplyzee/leash/api/v1alpha1"
+	leashv1 "github.com/simplyzee/leash/api/v1"
 )
 
 // ReplicasBeforeFreezeAnnotation on a Deployment or StatefulSet records the
@@ -45,7 +45,7 @@ var podListGVK = corev1.SchemeGroupVersion.WithKind("PodList")
 
 // ownerWorkloads finds the Deployments and StatefulSets owning the policy's
 // pods. It also returns how many pods have no such owner.
-func (r *AgentPolicyReconciler) ownerWorkloads(ctx context.Context, p *leashv1alpha1.AgentPolicy) ([]workloadRef, int, error) {
+func (r *AgentPolicyReconciler) ownerWorkloads(ctx context.Context, p *leashv1.AgentPolicy) ([]workloadRef, int, error) {
 	sel, err := metav1.LabelSelectorAsSelector(&p.Spec.AgentSelector)
 	if err != nil {
 		return nil, 0, err
@@ -132,7 +132,7 @@ func (r *AgentPolicyReconciler) patchWorkload(ctx context.Context, obj client.Ob
 // scaleDown scales the policy's workloads to zero, recording what to restore.
 // It is safe to run again: a workload already at zero keeps its record. It
 // returns a note for anything it could not stop.
-func (r *AgentPolicyReconciler) scaleDown(ctx context.Context, p *leashv1alpha1.AgentPolicy) (string, error) {
+func (r *AgentPolicyReconciler) scaleDown(ctx context.Context, p *leashv1.AgentPolicy) (string, error) {
 	refs, unowned, err := r.ownerWorkloads(ctx, p)
 	if err != nil {
 		return "", err
@@ -185,7 +185,7 @@ func (r *AgentPolicyReconciler) scaleDown(ctx context.Context, p *leashv1alpha1.
 
 // restore puts back the replicas the kill switch took away. A workload someone
 // scaled up again in the meantime is left as it is.
-func (r *AgentPolicyReconciler) restore(ctx context.Context, p *leashv1alpha1.AgentPolicy) error {
+func (r *AgentPolicyReconciler) restore(ctx context.Context, p *leashv1.AgentPolicy) error {
 	for _, w := range p.Status.ScaledDown {
 		ref := workloadRef{w.Kind, w.Name}
 		obj, replicas, err := r.getWorkload(ctx, p.Namespace, ref)
@@ -210,13 +210,13 @@ func (r *AgentPolicyReconciler) restore(ctx context.Context, p *leashv1alpha1.Ag
 	return nil
 }
 
-func toScaled(m map[workloadRef]int32) []leashv1alpha1.ScaledWorkload {
+func toScaled(m map[workloadRef]int32) []leashv1.ScaledWorkload {
 	if len(m) == 0 {
 		return nil
 	}
-	out := make([]leashv1alpha1.ScaledWorkload, 0, len(m))
+	out := make([]leashv1.ScaledWorkload, 0, len(m))
 	for ref, n := range m {
-		out = append(out, leashv1alpha1.ScaledWorkload{Kind: ref.kind, Name: ref.name, Replicas: n})
+		out = append(out, leashv1.ScaledWorkload{Kind: ref.kind, Name: ref.name, Replicas: n})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Kind+out[i].Name < out[j].Kind+out[j].Name })
 	return out

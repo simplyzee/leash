@@ -21,7 +21,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
-	leashv1alpha1 "github.com/simplyzee/leash/api/v1alpha1"
+	leashv1 "github.com/simplyzee/leash/api/v1"
 	"github.com/simplyzee/leash/internal/vault"
 )
 
@@ -66,11 +66,11 @@ func (f *fakeTokens) takeRevoked() []string {
 	return r
 }
 
-func sweeperIdentity(name, method string) *leashv1alpha1.AgentIdentity {
-	return &leashv1alpha1.AgentIdentity{
+func sweeperIdentity(name string, method leashv1.VaultAuthMethod) *leashv1.AgentIdentity {
+	return &leashv1.AgentIdentity{
 		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "agents"},
-		Spec:       leashv1alpha1.AgentIdentitySpec{ServiceAccountName: name},
-		Status: leashv1alpha1.AgentIdentityStatus{Vault: &leashv1alpha1.VaultStatus{
+		Spec:       leashv1.AgentIdentitySpec{ServiceAccountName: name},
+		Status: leashv1.AgentIdentityStatus{Vault: &leashv1.VaultStatus{
 			AuthMethod: method, Role: "leash.agents." + name}},
 	}
 }
@@ -88,7 +88,7 @@ func TestTokenSweeper(t *testing.T) {
 	if err := clientgoscheme.AddToScheme(scheme); err != nil {
 		t.Fatal(err)
 	}
-	if err := leashv1alpha1.AddToScheme(scheme); err != nil {
+	if err := leashv1.AddToScheme(scheme); err != nil {
 		t.Fatal(err)
 	}
 	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(
@@ -211,7 +211,7 @@ func TestTokenSweeper(t *testing.T) {
 
 func TestTokenSweeperWithoutJWTIdentities(t *testing.T) {
 	scheme := runtime.NewScheme()
-	if err := leashv1alpha1.AddToScheme(scheme); err != nil {
+	if err := leashv1.AddToScheme(scheme); err != nil {
 		t.Fatal(err)
 	}
 	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(sweeperIdentity("legacy", AuthMethodKubernetes)).Build()
@@ -245,7 +245,7 @@ func TestTokenSweeperPodBetweenSweeps(t *testing.T) {
 	if err := clientgoscheme.AddToScheme(scheme); err != nil {
 		t.Fatal(err)
 	}
-	if err := leashv1alpha1.AddToScheme(scheme); err != nil {
+	if err := leashv1.AddToScheme(scheme); err != nil {
 		t.Fatal(err)
 	}
 	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(sweeperIdentity("claude", AuthMethodJWT)).Build()

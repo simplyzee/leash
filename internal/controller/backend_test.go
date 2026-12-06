@@ -15,25 +15,25 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/util/intstr"
 
-	leashv1alpha1 "github.com/simplyzee/leash/api/v1alpha1"
+	leashv1 "github.com/simplyzee/leash/api/v1"
 )
 
 type m = map[string]interface{}
 type l = []interface{}
 
-func newPolicy(mutate func(*leashv1alpha1.AgentPolicy)) *leashv1alpha1.AgentPolicy {
-	p := &leashv1alpha1.AgentPolicy{
+func newPolicy(mutate func(*leashv1.AgentPolicy)) *leashv1.AgentPolicy {
+	p := &leashv1.AgentPolicy{
 		ObjectMeta: metav1.ObjectMeta{Name: "claude", Namespace: "agents"},
-		Spec: leashv1alpha1.AgentPolicySpec{
+		Spec: leashv1.AgentPolicySpec{
 			AgentSelector: metav1.LabelSelector{MatchLabels: map[string]string{"app": "claude-agent"}},
-			Egress: leashv1alpha1.EgressSpec{
-				FQDNs: []leashv1alpha1.FQDNRule{{MatchName: "api.anthropic.com"}},
-				Endpoints: []leashv1alpha1.EndpointRule{{
+			Egress: leashv1.EgressSpec{
+				FQDNs: []leashv1.FQDNRule{{MatchName: "api.anthropic.com"}},
+				Endpoints: []leashv1.EndpointRule{{
 					Namespace: "mcp",
 					Selector:  metav1.LabelSelector{MatchLabels: map[string]string{"app": "github-mcp"}},
 					Ports:     []int32{8080},
 				}},
-				CIDRs: []leashv1alpha1.CIDRRule{{CIDR: "10.20.0.0/16", Except: []string{"10.20.1.0/24"}, Ports: []int32{5432}}},
+				CIDRs: []leashv1.CIDRRule{{CIDR: "10.20.0.0/16", Except: []string{"10.20.1.0/24"}, Ports: []int32{5432}}},
 			},
 		},
 	}
@@ -55,33 +55,33 @@ func tcp(ports ...string) l {
 
 func TestValidatePolicy(t *testing.T) {
 	cases := map[string]struct {
-		mutate  func(*leashv1alpha1.AgentPolicy)
+		mutate  func(*leashv1.AgentPolicy)
 		wantErr string
 	}{
 		"valid": {},
 		"empty selector": {
-			mutate:  func(p *leashv1alpha1.AgentPolicy) { p.Spec.AgentSelector = metav1.LabelSelector{} },
+			mutate:  func(p *leashv1.AgentPolicy) { p.Spec.AgentSelector = metav1.LabelSelector{} },
 			wantErr: "agentSelector must not be empty",
 		},
 		"bad selector operator": {
-			mutate: func(p *leashv1alpha1.AgentPolicy) {
+			mutate: func(p *leashv1.AgentPolicy) {
 				p.Spec.AgentSelector = metav1.LabelSelector{MatchExpressions: []metav1.LabelSelectorRequirement{{Key: "app", Operator: "Nope"}}}
 			},
 			wantErr: "agentSelector",
 		},
 		"fqdn with both fields": {
-			mutate: func(p *leashv1alpha1.AgentPolicy) {
-				p.Spec.Egress.FQDNs = []leashv1alpha1.FQDNRule{{MatchName: "a.com", MatchPattern: "*.a.com"}}
+			mutate: func(p *leashv1.AgentPolicy) {
+				p.Spec.Egress.FQDNs = []leashv1.FQDNRule{{MatchName: "a.com", MatchPattern: "*.a.com"}}
 			},
 			wantErr: "exactly one of matchName or matchPattern",
 		},
 		"fqdn with neither field": {
-			mutate:  func(p *leashv1alpha1.AgentPolicy) { p.Spec.Egress.FQDNs = []leashv1alpha1.FQDNRule{{}} },
+			mutate:  func(p *leashv1.AgentPolicy) { p.Spec.Egress.FQDNs = []leashv1.FQDNRule{{}} },
 			wantErr: "exactly one of matchName or matchPattern",
 		},
 		"bad cidr": {
-			mutate: func(p *leashv1alpha1.AgentPolicy) {
-				p.Spec.Egress.CIDRs = []leashv1alpha1.CIDRRule{{CIDR: "10.0.0.0/99"}}
+			mutate: func(p *leashv1.AgentPolicy) {
+				p.Spec.Egress.CIDRs = []leashv1.CIDRRule{{CIDR: "10.0.0.0/99"}}
 			},
 			wantErr: "egress.cidrs[0].cidr",
 		},
@@ -144,7 +144,7 @@ func TestCiliumAllowlist(t *testing.T) {
 }
 
 func TestCiliumFrozenDeniesEverything(t *testing.T) {
-	spec, err := BuildCiliumPolicySpec(newPolicy(func(p *leashv1alpha1.AgentPolicy) { p.Spec.Frozen = true }), "", nil)
+	spec, err := BuildCiliumPolicySpec(newPolicy(func(p *leashv1.AgentPolicy) { p.Spec.Frozen = true }), "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -157,8 +157,8 @@ func TestCiliumFrozenDeniesEverything(t *testing.T) {
 }
 
 func TestCiliumNoRulesDeniesEverything(t *testing.T) {
-	spec, err := BuildCiliumPolicySpec(newPolicy(func(p *leashv1alpha1.AgentPolicy) {
-		p.Spec.Egress = leashv1alpha1.EgressSpec{}
+	spec, err := BuildCiliumPolicySpec(newPolicy(func(p *leashv1.AgentPolicy) {
+		p.Spec.Egress = leashv1.EgressSpec{}
 	}), "", nil)
 	if err != nil {
 		t.Fatal(err)
@@ -169,8 +169,8 @@ func TestCiliumNoRulesDeniesEverything(t *testing.T) {
 }
 
 func TestCiliumPortsAreSortedAndDeduplicated(t *testing.T) {
-	spec, err := BuildCiliumPolicySpec(newPolicy(func(p *leashv1alpha1.AgentPolicy) {
-		p.Spec.Egress = leashv1alpha1.EgressSpec{FQDNs: []leashv1alpha1.FQDNRule{{MatchPattern: "*.example.com", Ports: []int32{8443, 443, 443}}}}
+	spec, err := BuildCiliumPolicySpec(newPolicy(func(p *leashv1.AgentPolicy) {
+		p.Spec.Egress = leashv1.EgressSpec{FQDNs: []leashv1.FQDNRule{{MatchPattern: "*.example.com", Ports: []int32{8443, 443, 443}}}}
 	}), "", nil)
 	if err != nil {
 		t.Fatal(err)
@@ -182,10 +182,10 @@ func TestCiliumPortsAreSortedAndDeduplicated(t *testing.T) {
 }
 
 func TestCiliumCustomDNSAndClusterDomain(t *testing.T) {
-	spec, err := BuildCiliumPolicySpec(newPolicy(func(p *leashv1alpha1.AgentPolicy) {
-		p.Spec.Egress = leashv1alpha1.EgressSpec{
-			Endpoints: []leashv1alpha1.EndpointRule{{Selector: metav1.LabelSelector{MatchLabels: map[string]string{"app": "mcp"}}}},
-			DNS:       &leashv1alpha1.DNSServer{Namespace: "dns", MatchLabels: map[string]string{"app": "coredns"}},
+	spec, err := BuildCiliumPolicySpec(newPolicy(func(p *leashv1.AgentPolicy) {
+		p.Spec.Egress = leashv1.EgressSpec{
+			Endpoints: []leashv1.EndpointRule{{Selector: metav1.LabelSelector{MatchLabels: map[string]string{"app": "mcp"}}}},
+			DNS:       &leashv1.DNSServer{Namespace: "dns", MatchLabels: map[string]string{"app": "coredns"}},
 		}
 	}), "corp.internal", nil)
 	if err != nil {
@@ -252,8 +252,8 @@ func TestKubernetesAllowlistFailsClosedOnFQDNs(t *testing.T) {
 }
 
 func TestKubernetesFQDNOnlyBlocksDNSToo(t *testing.T) {
-	spec, warnings, err := BuildNetworkPolicySpec(newPolicy(func(p *leashv1alpha1.AgentPolicy) {
-		p.Spec.Egress = leashv1alpha1.EgressSpec{FQDNs: []leashv1alpha1.FQDNRule{{MatchName: "api.anthropic.com"}}}
+	spec, warnings, err := BuildNetworkPolicySpec(newPolicy(func(p *leashv1.AgentPolicy) {
+		p.Spec.Egress = leashv1.EgressSpec{FQDNs: []leashv1.FQDNRule{{MatchName: "api.anthropic.com"}}}
 	}), nil)
 	if err != nil {
 		t.Fatal(err)
@@ -267,7 +267,7 @@ func TestKubernetesFQDNOnlyBlocksDNSToo(t *testing.T) {
 }
 
 func TestKubernetesFrozen(t *testing.T) {
-	spec, warnings, err := BuildNetworkPolicySpec(newPolicy(func(p *leashv1alpha1.AgentPolicy) { p.Spec.Frozen = true }), nil)
+	spec, warnings, err := BuildNetworkPolicySpec(newPolicy(func(p *leashv1.AgentPolicy) { p.Spec.Frozen = true }), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -280,7 +280,7 @@ func TestKubernetesFrozen(t *testing.T) {
 }
 
 func TestNewBackend(t *testing.T) {
-	for _, name := range []string{leashv1alpha1.BackendCilium, leashv1alpha1.BackendKubernetes} {
+	for _, name := range []string{string(leashv1.BackendCilium), string(leashv1.BackendKubernetes)} {
 		b, err := NewBackend(name, "", nil)
 		if err != nil || b.Name() != name {
 			t.Fatalf("NewBackend(%q) = %v, %v", name, b, err)
@@ -293,9 +293,9 @@ func TestNewBackend(t *testing.T) {
 
 var testGateway = &GatewayTarget{Namespace: "leash-system", Labels: map[string]string{"app.kubernetes.io/name": "leash-gateway"}, Port: 8080}
 
-func usingGateway(p *leashv1alpha1.AgentPolicy) {
-	p.Spec.Egress = leashv1alpha1.EgressSpec{}
-	p.Spec.Models = &leashv1alpha1.ModelPolicy{Allow: []string{"claude-sonnet-*"}}
+func usingGateway(p *leashv1.AgentPolicy) {
+	p.Spec.Egress = leashv1.EgressSpec{}
+	p.Spec.Models = &leashv1.ModelPolicy{Allow: []string{"claude-sonnet-*"}}
 }
 
 func TestCiliumAllowsGatewayWhenUsed(t *testing.T) {
@@ -322,7 +322,7 @@ func TestCiliumAllowsGatewayWhenUsed(t *testing.T) {
 }
 
 func TestGatewayNotAllowedWhenUnused(t *testing.T) {
-	spec, err := BuildCiliumPolicySpec(newPolicy(func(p *leashv1alpha1.AgentPolicy) { p.Spec.Egress = leashv1alpha1.EgressSpec{} }), "", testGateway)
+	spec, err := BuildCiliumPolicySpec(newPolicy(func(p *leashv1.AgentPolicy) { p.Spec.Egress = leashv1.EgressSpec{} }), "", testGateway)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -353,9 +353,9 @@ func TestKubernetesAllowsGatewayWhenUsed(t *testing.T) {
 }
 
 func TestValidatePolicyGatewayRules(t *testing.T) {
-	p := newPolicy(func(p *leashv1alpha1.AgentPolicy) {
-		p.Spec.Models = &leashv1alpha1.ModelPolicy{Allow: []string{"claude-[sonnet"}}
-		p.Spec.MCP = &leashv1alpha1.MCPPolicy{Servers: []leashv1alpha1.MCPServerRule{{Name: "github"}, {Name: "github"}}}
+	p := newPolicy(func(p *leashv1.AgentPolicy) {
+		p.Spec.Models = &leashv1.ModelPolicy{Allow: []string{"claude-[sonnet"}}
+		p.Spec.MCP = &leashv1.MCPPolicy{Servers: []leashv1.MCPServerRule{{Name: "github"}, {Name: "github"}}}
 	})
 	err := ValidatePolicy(p)
 	if err == nil || !strings.Contains(err.Error(), "models.allow[0]") || !strings.Contains(err.Error(), "listed twice") {

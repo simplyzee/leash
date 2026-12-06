@@ -143,6 +143,7 @@ type AgentRunStatus struct {
 // +kubebuilder:object:root=true
 // +kubebuilder:subresource:status
 // +kubebuilder:resource:shortName=arun,categories=leash
+// +kubebuilder:deprecatedversion:warning="leash.simplyzee.dev/v1alpha1 AgentRun is deprecated; use leash.simplyzee.dev/v1"
 // +kubebuilder:printcolumn:name="Policy",type=string,JSONPath=`.spec.policy`
 // +kubebuilder:printcolumn:name="Pod",type=string,JSONPath=`.spec.pod`
 // +kubebuilder:printcolumn:name="Phase",type=string,JSONPath=`.status.phase`

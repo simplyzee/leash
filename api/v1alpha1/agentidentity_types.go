@@ -178,6 +178,7 @@ type AgentIdentityStatus struct {
 // +kubebuilder:object:root=true
 // +kubebuilder:subresource:status
 // +kubebuilder:resource:shortName=aid,categories=leash
+// +kubebuilder:deprecatedversion:warning="leash.simplyzee.dev/v1alpha1 AgentIdentity is deprecated; use leash.simplyzee.dev/v1"
 // +kubebuilder:printcolumn:name="Phase",type=string,JSONPath=`.status.phase`
 // +kubebuilder:printcolumn:name="ServiceAccount",type=string,JSONPath=`.spec.serviceAccountName`
 // +kubebuilder:printcolumn:name="Vault Role",type=string,JSONPath=`.status.vault.role`

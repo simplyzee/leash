@@ -9,11 +9,11 @@ import (
 	"strings"
 	"testing"
 
-	leashv1alpha1 "github.com/simplyzee/leash/api/v1alpha1"
+	leashv1 "github.com/simplyzee/leash/api/v1"
 )
 
-func rule(name, when string, action leashv1alpha1.ToolRuleAction, tools ...string) leashv1alpha1.ToolRule {
-	return leashv1alpha1.ToolRule{Name: name, Tools: tools, When: when, Action: action}
+func rule(name, when string, action leashv1.ToolRuleAction, tools ...string) leashv1.ToolRule {
+	return leashv1.ToolRule{Name: name, Tools: tools, When: when, Action: action}
 }
 
 func TestCompileErrors(t *testing.T) {
@@ -24,7 +24,7 @@ func TestCompileErrors(t *testing.T) {
 		{"literal string", `"yes"`, "must return a bool"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			_, err := Compile([]leashv1alpha1.ToolRule{rule("bad", tc.when, leashv1alpha1.ToolRuleDeny, "x")})
+			_, err := Compile([]leashv1.ToolRule{rule("bad", tc.when, leashv1.ToolRuleDeny, "x")})
 			if tc.want == "" {
 				// args.* is dynamic, so this compiles and fails at evaluation instead.
 				return
@@ -37,12 +37,12 @@ func TestCompileErrors(t *testing.T) {
 }
 
 func TestMatch(t *testing.T) {
-	rules, err := Compile([]leashv1alpha1.ToolRule{
-		rule("our-repos-only", `!(args.owner == "simplyzee" && args.repo in ["leash", "simplyzee-charts"])`, leashv1alpha1.ToolRuleDeny, "merge_pull_request", "create_pull_request"),
-		rule("squash-needs-a-human", `has(args.merge_method) && args.merge_method == "squash"`, leashv1alpha1.ToolRuleRequireApproval, "merge_pull_request"),
-		rule("no-destructive-commands", `args.command.matches("(^|[;&|]\\s*)(rm|curl|wget)\\b")`, leashv1alpha1.ToolRuleDeny, "run_*"),
-		rule("big-numbers", `args.count > 10`, leashv1alpha1.ToolRuleDeny, "count"),
-		rule("tags", `args.labels.exists(l, l == "secret")`, leashv1alpha1.ToolRuleDeny, "create_issue"),
+	rules, err := Compile([]leashv1.ToolRule{
+		rule("our-repos-only", `!(args.owner == "simplyzee" && args.repo in ["leash", "simplyzee-charts"])`, leashv1.ToolRuleDeny, "merge_pull_request", "create_pull_request"),
+		rule("squash-needs-a-human", `has(args.merge_method) && args.merge_method == "squash"`, leashv1.ToolRuleRequireApproval, "merge_pull_request"),
+		rule("no-destructive-commands", `args.command.matches("(^|[;&|]\\s*)(rm|curl|wget)\\b")`, leashv1.ToolRuleDeny, "run_*"),
+		rule("big-numbers", `args.count > 10`, leashv1.ToolRuleDeny, "count"),
+		rule("tags", `args.labels.exists(l, l == "secret")`, leashv1.ToolRuleDeny, "create_issue"),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -89,8 +89,8 @@ func TestMatch(t *testing.T) {
 }
 
 func TestCostLimit(t *testing.T) {
-	rules, err := Compile([]leashv1alpha1.ToolRule{
-		rule("expensive", `args.items.all(a, args.items.all(b, args.items.all(c, a + b + c != "x")))`, leashv1alpha1.ToolRuleDeny, "t"),
+	rules, err := Compile([]leashv1.ToolRule{
+		rule("expensive", `args.items.all(a, args.items.all(b, args.items.all(c, a + b + c != "x")))`, leashv1.ToolRuleDeny, "t"),
 	})
 	if err != nil {
 		t.Fatal(err)

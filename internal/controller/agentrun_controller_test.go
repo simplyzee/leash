@@ -19,7 +19,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	leashv1alpha1 "github.com/simplyzee/leash/api/v1alpha1"
+	leashv1 "github.com/simplyzee/leash/api/v1"
 )
 
 func newRunReconciler(t *testing.T, now *time.Time, objs ...client.Object) (*AgentRunReconciler, client.Client) {
@@ -28,19 +28,19 @@ func newRunReconciler(t *testing.T, now *time.Time, objs ...client.Object) (*Age
 	if err := clientgoscheme.AddToScheme(scheme); err != nil {
 		t.Fatal(err)
 	}
-	if err := leashv1alpha1.AddToScheme(scheme); err != nil {
+	if err := leashv1.AddToScheme(scheme); err != nil {
 		t.Fatal(err)
 	}
 	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(objs...).
-		WithStatusSubresource(&leashv1alpha1.AgentRun{}).Build()
+		WithStatusSubresource(&leashv1.AgentRun{}).Build()
 	return &AgentRunReconciler{Client: c, Retention: time.Hour, now: func() time.Time { return *now }}, c
 }
 
-func agentRun(podUID string) *leashv1alpha1.AgentRun {
-	return &leashv1alpha1.AgentRun{
+func agentRun(podUID string) *leashv1.AgentRun {
+	return &leashv1.AgentRun{
 		ObjectMeta: metav1.ObjectMeta{Name: "claude-0", Namespace: "agents"},
-		Spec:       leashv1alpha1.AgentRunSpec{Policy: "claude", Pod: "claude-0", PodUID: podUID},
-		Status:     leashv1alpha1.AgentRunStatus{Phase: leashv1alpha1.RunRunning, ModelCalls: 3},
+		Spec:       leashv1.AgentRunSpec{Policy: "claude", Pod: "claude-0", PodUID: podUID},
+		Status:     leashv1.AgentRunStatus{Phase: leashv1.RunRunning, ModelCalls: 3},
 	}
 }
 
@@ -60,9 +60,9 @@ func reconcileRun(t *testing.T, r *AgentRunReconciler) reconcile.Result {
 	return res
 }
 
-func getRun(t *testing.T, c client.Client) (*leashv1alpha1.AgentRun, bool) {
+func getRun(t *testing.T, c client.Client) (*leashv1.AgentRun, bool) {
 	t.Helper()
-	run := &leashv1alpha1.AgentRun{}
+	run := &leashv1.AgentRun{}
 	err := c.Get(context.Background(), types.NamespacedName{Namespace: "agents", Name: "claude-0"}, run)
 	if apierrors.IsNotFound(err) {
 		return nil, false
@@ -79,7 +79,7 @@ func TestAgentRunStaysRunningWhilePodRuns(t *testing.T) {
 	if res := reconcileRun(t, r); res.RequeueAfter == 0 {
 		t.Fatal("a running run should be rechecked later")
 	}
-	if run, _ := getRun(t, c); run.Status.Phase != leashv1alpha1.RunRunning || run.Status.EndedAt != nil {
+	if run, _ := getRun(t, c); run.Status.Phase != leashv1.RunRunning || run.Status.EndedAt != nil {
 		t.Fatalf("status = %+v", run.Status)
 	}
 }
@@ -101,7 +101,7 @@ func TestAgentRunCompletesAndExpires(t *testing.T) {
 
 			res := reconcileRun(t, r)
 			run, _ := getRun(t, c)
-			if run.Status.Phase != leashv1alpha1.RunCompleted || run.Status.EndedAt == nil || !run.Status.EndedAt.Time.Equal(now) {
+			if run.Status.Phase != leashv1.RunCompleted || run.Status.EndedAt == nil || !run.Status.EndedAt.Time.Equal(now) {
 				t.Fatalf("status = %+v", run.Status)
 			}
 			if run.Status.ModelCalls != 3 {

@@ -504,6 +504,7 @@ type AgentPolicyStatus struct {
 // +kubebuilder:object:root=true
 // +kubebuilder:subresource:status
 // +kubebuilder:resource:shortName=agp,categories=leash
+// +kubebuilder:deprecatedversion:warning="leash.simplyzee.dev/v1alpha1 AgentPolicy is deprecated; use leash.simplyzee.dev/v1"
 // +kubebuilder:printcolumn:name="Phase",type=string,JSONPath=`.status.phase`
 // +kubebuilder:printcolumn:name="Backend",type=string,JSONPath=`.status.backend`
 // +kubebuilder:printcolumn:name="Frozen",type=boolean,JSONPath=`.spec.frozen`

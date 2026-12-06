@@ -25,7 +25,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	leashv1alpha1 "github.com/simplyzee/leash/api/v1alpha1"
+	leashv1 "github.com/simplyzee/leash/api/v1"
 )
 
 // Slack action IDs on approval messages.
@@ -43,7 +43,7 @@ type SlackNotifier struct {
 	HTTP        *http.Client
 }
 
-func (s *SlackNotifier) Notify(ctx context.Context, ta *leashv1alpha1.ToolApproval) error {
+func (s *SlackNotifier) Notify(ctx context.Context, ta *leashv1.ToolApproval) error {
 	msg := slackApprovalMessage(ta, s.Interactive)
 	return postJSON(ctx, s.HTTP, s.WebhookURL, msg)
 }
@@ -83,7 +83,7 @@ func slackCode(s string) string {
 	return "`" + strings.ReplaceAll(slackText(s), "`", "'") + "`"
 }
 
-func approvalArgs(ta *leashv1alpha1.ToolApproval) string {
+func approvalArgs(ta *leashv1.ToolApproval) string {
 	args := ta.Spec.Arguments
 	if len(args) > 1500 {
 		args = args[:1500] + "…"
@@ -95,7 +95,7 @@ func approvalArgs(ta *leashv1alpha1.ToolApproval) string {
 }
 
 // approvalSummary is the message's first block, and its notification text.
-func approvalSummary(ta *leashv1alpha1.ToolApproval) string {
+func approvalSummary(ta *leashv1.ToolApproval) string {
 	s := fmt.Sprintf("Agent %s (policy %s) wants to call %s on MCP server %s.",
 		slackCode(ta.Namespace+"/"+ta.Spec.Pod), slackCode(ta.Spec.Policy), slackCode(ta.Spec.Tool), slackCode(ta.Spec.Server))
 	if ta.Spec.Rule != "" {
@@ -112,7 +112,7 @@ func slackContext(text string) map[string]interface{} {
 	return map[string]interface{}{"type": "context", "elements": []map[string]string{{"type": "mrkdwn", "text": text}}}
 }
 
-func slackApprovalMessage(ta *leashv1alpha1.ToolApproval, interactive bool) map[string]interface{} {
+func slackApprovalMessage(ta *leashv1.ToolApproval, interactive bool) map[string]interface{} {
 	ref := ta.Namespace + "/" + ta.Name
 	expires := "never"
 	if ta.Spec.ExpiresAt != nil {
@@ -158,7 +158,7 @@ func slackApprovalMessage(ta *leashv1alpha1.ToolApproval, interactive bool) map[
 }
 
 // slackOutcomeMessage replaces an approval message once it is decided.
-func slackOutcomeMessage(ta *leashv1alpha1.ToolApproval, outcome string) map[string]interface{} {
+func slackOutcomeMessage(ta *leashv1.ToolApproval, outcome string) map[string]interface{} {
 	return map[string]interface{}{
 		"replace_original": true,
 		"text":             "Leash: " + outcome,
@@ -261,12 +261,12 @@ func (h *SlackInteractions) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	act := p.Actions[0]
-	var decision string
+	var decision leashv1.ToolApprovalDecision
 	switch act.ActionID {
 	case slackApproveAction:
-		decision = leashv1alpha1.DecisionApproved
+		decision = leashv1.DecisionApproved
 	case slackDenyAction:
-		decision = leashv1alpha1.DecisionDenied
+		decision = leashv1.DecisionDenied
 	default:
 		return
 	}
@@ -293,7 +293,7 @@ func (h *SlackInteractions) ephemeral(ctx context.Context, url, text string) {
 	h.post(ctx, url, map[string]interface{}{"response_type": "ephemeral", "replace_original": false, "text": text})
 }
 
-func (h *SlackInteractions) decide(ctx context.Context, p slackPayload, ref, decision string) {
+func (h *SlackInteractions) decide(ctx context.Context, p slackPayload, ref string, decision leashv1.ToolApprovalDecision) {
 	who := p.User.Username
 	if who == "" {
 		who = p.User.Name
@@ -311,7 +311,7 @@ func (h *SlackInteractions) decide(ctx context.Context, p slackPayload, ref, dec
 	key := types.NamespacedName{Namespace: ns, Name: name}
 
 	for attempt := 0; attempt < 3; attempt++ {
-		ta := &leashv1alpha1.ToolApproval{}
+		ta := &leashv1.ToolApproval{}
 		if err := h.Client.Get(ctx, key, ta); err != nil {
 			if apierrors.IsNotFound(err) {
 				h.ephemeral(ctx, p.ResponseURL, "That approval no longer exists.")
@@ -333,7 +333,7 @@ func (h *SlackInteractions) decide(ctx context.Context, p slackPayload, ref, dec
 			return
 		}
 
-		reason := fmt.Sprintf("%s by @%s (%s) in Slack", strings.ToLower(decision), who, p.User.ID)
+		reason := fmt.Sprintf("%s by @%s (%s) in Slack", strings.ToLower(string(decision)), who, p.User.ID)
 		now := metav1.NewTime(h.clock().UTC().Truncate(time.Second))
 		patch, _ := json.Marshal(map[string]interface{}{
 			"metadata": map[string]string{"resourceVersion": ta.ResourceVersion},
@@ -356,9 +356,9 @@ func (h *SlackInteractions) decide(ctx context.Context, p slackPayload, ref, dec
 	}
 }
 
-func decidedText(ta *leashv1alpha1.ToolApproval) string {
+func decidedText(ta *leashv1.ToolApproval) string {
 	icon := ":white_check_mark: Approved"
-	if ta.Spec.Decision == leashv1alpha1.DecisionDenied {
+	if ta.Spec.Decision == leashv1.DecisionDenied {
 		icon = ":no_entry: Denied"
 	}
 	if ta.Spec.Reason == "" {

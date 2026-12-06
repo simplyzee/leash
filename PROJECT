@@ -25,4 +25,39 @@ resources:
   kind: AgentIdentity
   path: github.com/simplyzee/leash/api/v1alpha1
   version: v1alpha1
+- api:
+    crdVersion: v1
+    namespaced: true
+  controller: true
+  domain: simplyzee.dev
+  group: leash
+  kind: AgentPolicy
+  path: github.com/simplyzee/leash/api/v1
+  version: v1
+- api:
+    crdVersion: v1
+    namespaced: true
+  controller: true
+  domain: simplyzee.dev
+  group: leash
+  kind: AgentIdentity
+  path: github.com/simplyzee/leash/api/v1
+  version: v1
+- api:
+    crdVersion: v1
+    namespaced: true
+  controller: true
+  domain: simplyzee.dev
+  group: leash
+  kind: AgentRun
+  path: github.com/simplyzee/leash/api/v1
+  version: v1
+- api:
+    crdVersion: v1
+    namespaced: true
+  domain: simplyzee.dev
+  group: leash
+  kind: ToolApproval
+  path: github.com/simplyzee/leash/api/v1
+  version: v1
 version: "3"

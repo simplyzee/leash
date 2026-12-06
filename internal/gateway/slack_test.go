@@ -25,7 +25,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	leashv1alpha1 "github.com/simplyzee/leash/api/v1alpha1"
+	leashv1 "github.com/simplyzee/leash/api/v1"
 )
 
 var slackNow = time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
@@ -65,12 +65,12 @@ func TestVerifySlackSignature(t *testing.T) {
 	}
 }
 
-func pendingApproval(mutate func(*leashv1alpha1.ToolApproval)) *leashv1alpha1.ToolApproval {
+func pendingApproval(mutate func(*leashv1.ToolApproval)) *leashv1.ToolApproval {
 	exp := metav1.NewTime(slackNow.Add(4 * time.Minute))
-	ta := &leashv1alpha1.ToolApproval{
+	ta := &leashv1.ToolApproval{
 		ObjectMeta: metav1.ObjectMeta{Name: "merge-pull-request-x7k2p", Namespace: "agents",
 			Labels: map[string]string{labelManagedBy: "leash"}},
-		Spec: leashv1alpha1.ToolApprovalSpec{Policy: "claude", Pod: "claude-0", Server: "github", Tool: "merge_pull_request",
+		Spec: leashv1.ToolApprovalSpec{Policy: "claude", Pod: "claude-0", Server: "github", Tool: "merge_pull_request",
 			Arguments: `{"pr":42,"title":"<b>`, ExpiresAt: &exp},
 	}
 	if mutate != nil {
@@ -150,9 +150,9 @@ func (s *slackHarness) reply(t *testing.T) string {
 	}
 }
 
-func (s *slackHarness) approval(t *testing.T) *leashv1alpha1.ToolApproval {
+func (s *slackHarness) approval(t *testing.T) *leashv1.ToolApproval {
 	t.Helper()
-	ta := &leashv1alpha1.ToolApproval{}
+	ta := &leashv1.ToolApproval{}
 	if err := s.c.Get(context.Background(), types.NamespacedName{Namespace: "agents", Name: "merge-pull-request-x7k2p"}, ta); err != nil {
 		t.Fatal(err)
 	}
@@ -169,7 +169,7 @@ func TestSlackApproveButton(t *testing.T) {
 		t.Fatalf("reply should replace the buttons with the outcome: %s", reply)
 	}
 	ta := s.approval(t)
-	if ta.Spec.Decision != leashv1alpha1.DecisionApproved || ta.Spec.Reason != "approved by @zee (U123) in Slack" ||
+	if ta.Spec.Decision != leashv1.DecisionApproved || ta.Spec.Reason != "approved by @zee (U123) in Slack" ||
 		ta.Spec.DecidedBy != "slack:U123" || ta.Spec.DecidedAt == nil {
 		t.Fatalf("spec = %+v", ta.Spec)
 	}
@@ -179,7 +179,7 @@ func TestSlackApproveButton(t *testing.T) {
 	if reply := s.reply(t); !strings.Contains(reply, "Approved") {
 		t.Fatalf("reply = %s", reply)
 	}
-	if s.approval(t).Spec.Decision != leashv1alpha1.DecisionApproved {
+	if s.approval(t).Spec.Decision != leashv1.DecisionApproved {
 		t.Fatal("decision changed")
 	}
 }
@@ -190,7 +190,7 @@ func TestSlackDenyButton(t *testing.T) {
 	if reply := s.reply(t); !strings.Contains(reply, "Denied") {
 		t.Fatalf("reply = %s", reply)
 	}
-	if ta := s.approval(t); ta.Spec.Decision != leashv1alpha1.DecisionDenied {
+	if ta := s.approval(t); ta.Spec.Decision != leashv1.DecisionDenied {
 		t.Fatalf("spec = %+v", ta.Spec)
 	}
 }
@@ -206,13 +206,13 @@ func TestSlackApproversList(t *testing.T) {
 	}
 	s.click(t, slackApproveAction, "agents/merge-pull-request-x7k2p", "U999")
 	s.reply(t)
-	if s.approval(t).Spec.Decision != leashv1alpha1.DecisionApproved {
+	if s.approval(t).Spec.Decision != leashv1.DecisionApproved {
 		t.Fatal("an approver should be able to decide")
 	}
 }
 
 func TestSlackExpiredApproval(t *testing.T) {
-	s := newSlackHarness(t, nil, pendingApproval(func(ta *leashv1alpha1.ToolApproval) {
+	s := newSlackHarness(t, nil, pendingApproval(func(ta *leashv1.ToolApproval) {
 		past := metav1.NewTime(slackNow.Add(-time.Minute))
 		ta.Spec.ExpiresAt = &past
 	}))
@@ -244,7 +244,7 @@ func TestSlackRefusesUnsignedRequests(t *testing.T) {
 }
 
 func TestSlackIgnoresObjectsLeashDidNotCreate(t *testing.T) {
-	s := newSlackHarness(t, nil, pendingApproval(func(ta *leashv1alpha1.ToolApproval) { ta.Labels = nil }))
+	s := newSlackHarness(t, nil, pendingApproval(func(ta *leashv1.ToolApproval) { ta.Labels = nil }))
 	s.click(t, slackApproveAction, "agents/merge-pull-request-x7k2p", "U123")
 	time.Sleep(100 * time.Millisecond)
 	if s.approval(t).Spec.Decision != "" {

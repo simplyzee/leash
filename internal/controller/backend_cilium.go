@@ -14,7 +14,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	leashv1alpha1 "github.com/simplyzee/leash/api/v1alpha1"
+	leashv1 "github.com/simplyzee/leash/api/v1"
 )
 
 // CiliumNetworkPolicyGVK is managed as unstructured so Leash does not depend on
@@ -36,7 +36,7 @@ type CiliumBackend struct {
 
 var _ Backend = &CiliumBackend{}
 
-func (b *CiliumBackend) Name() string { return leashv1alpha1.BackendCilium }
+func (b *CiliumBackend) Name() string { return string(leashv1.BackendCilium) }
 
 func (b *CiliumBackend) NewObject() client.Object {
 	u := &unstructured.Unstructured{}
@@ -44,7 +44,7 @@ func (b *CiliumBackend) NewObject() client.Object {
 	return u
 }
 
-func (b *CiliumBackend) Apply(p *leashv1alpha1.AgentPolicy, obj client.Object) ([]string, error) {
+func (b *CiliumBackend) Apply(p *leashv1.AgentPolicy, obj client.Object) ([]string, error) {
 	u, ok := obj.(*unstructured.Unstructured)
 	if !ok {
 		return nil, fmt.Errorf("cilium backend: expected *unstructured.Unstructured, got %T", obj)
@@ -60,7 +60,7 @@ func (b *CiliumBackend) Apply(p *leashv1alpha1.AgentPolicy, obj client.Object) (
 // BuildCiliumPolicySpec returns the spec of the CiliumNetworkPolicy for p. Values
 // are JSON-compatible (strings, bools, maps and slices) so they are safe to store
 // in an unstructured object.
-func BuildCiliumPolicySpec(p *leashv1alpha1.AgentPolicy, clusterDomain string, gw *GatewayTarget) (map[string]interface{}, error) {
+func BuildCiliumPolicySpec(p *leashv1.AgentPolicy, clusterDomain string, gw *GatewayTarget) (map[string]interface{}, error) {
 	if err := ValidatePolicy(p); err != nil {
 		return nil, err
 	}
@@ -90,7 +90,7 @@ func BuildCiliumPolicySpec(p *leashv1alpha1.AgentPolicy, clusterDomain string, g
 	return spec, nil
 }
 
-func buildCiliumEgress(p *leashv1alpha1.AgentPolicy, clusterDomain string, gw *GatewayTarget) []interface{} {
+func buildCiliumEgress(p *leashv1.AgentPolicy, clusterDomain string, gw *GatewayTarget) []interface{} {
 	e := p.Spec.Egress
 	var rules, dnsNames []interface{}
 	seenDNS := map[string]bool{}

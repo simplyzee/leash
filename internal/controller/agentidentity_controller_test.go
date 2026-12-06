@@ -25,7 +25,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
-	leashv1alpha1 "github.com/simplyzee/leash/api/v1alpha1"
+	leashv1 "github.com/simplyzee/leash/api/v1"
 	"github.com/simplyzee/leash/internal/vault"
 )
 
@@ -114,13 +114,13 @@ func (f *fakeVault) DeleteEntity(_ context.Context, id string) error {
 	return nil
 }
 
-func newIdentity(mutate func(*leashv1alpha1.AgentIdentity)) *leashv1alpha1.AgentIdentity {
-	id := &leashv1alpha1.AgentIdentity{
+func newIdentity(mutate func(*leashv1.AgentIdentity)) *leashv1.AgentIdentity {
+	id := &leashv1.AgentIdentity{
 		ObjectMeta: metav1.ObjectMeta{Name: "claude", Namespace: "agents"},
-		Spec: leashv1alpha1.AgentIdentitySpec{
+		Spec: leashv1.AgentIdentitySpec{
 			ServiceAccountName: "claude-agent",
-			PolicyRef:          &leashv1alpha1.PolicyReference{Name: "claude"},
-			Vault: &leashv1alpha1.VaultSpec{
+			PolicyRef:          &leashv1.PolicyReference{Name: "claude"},
+			Vault: &leashv1.VaultSpec{
 				TTL:         &metav1.Duration{Duration: 10 * time.Minute},
 				SecretPaths: []string{"secret/data/agents/claude/github-token", "database/creds/readonly"},
 			},
@@ -138,20 +138,20 @@ func newIdentityReconciler(t *testing.T, v VaultClient, objs ...client.Object) (
 	if err := clientgoscheme.AddToScheme(scheme); err != nil {
 		t.Fatal(err)
 	}
-	if err := leashv1alpha1.AddToScheme(scheme); err != nil {
+	if err := leashv1.AddToScheme(scheme); err != nil {
 		t.Fatal(err)
 	}
 	c := fake.NewClientBuilder().
 		WithScheme(scheme).
 		WithObjects(objs...).
-		WithStatusSubresource(&leashv1alpha1.AgentIdentity{}, &leashv1alpha1.AgentPolicy{}).
-		WithIndex(&leashv1alpha1.AgentIdentity{}, PolicyRefIndex, IndexIdentityByPolicyRef).
+		WithStatusSubresource(&leashv1.AgentIdentity{}, &leashv1.AgentPolicy{}).
+		WithIndex(&leashv1.AgentIdentity{}, PolicyRefIndex, IndexIdentityByPolicyRef).
 		Build()
 	return &AgentIdentityReconciler{Client: c, Scheme: scheme, Recorder: record.NewFakeRecorder(50), Vault: v,
 		VaultAllowedPaths: []string{"secret/data/agents/", "database/creds/", "aws/creds/"}}, c
 }
 
-func reconcileIdentity(t *testing.T, r *AgentIdentityReconciler, id *leashv1alpha1.AgentIdentity) {
+func reconcileIdentity(t *testing.T, r *AgentIdentityReconciler, id *leashv1.AgentIdentity) {
 	t.Helper()
 	req := ctrl.Request{NamespacedName: types.NamespacedName{Name: id.Name, Namespace: id.Namespace}}
 	if _, err := r.Reconcile(context.Background(), req); err != nil {
@@ -159,9 +159,9 @@ func reconcileIdentity(t *testing.T, r *AgentIdentityReconciler, id *leashv1alph
 	}
 }
 
-func getIdentity(t *testing.T, c client.Client, id *leashv1alpha1.AgentIdentity) *leashv1alpha1.AgentIdentity {
+func getIdentity(t *testing.T, c client.Client, id *leashv1.AgentIdentity) *leashv1.AgentIdentity {
 	t.Helper()
-	got := &leashv1alpha1.AgentIdentity{}
+	got := &leashv1.AgentIdentity{}
 	if err := c.Get(context.Background(), client.ObjectKeyFromObject(id), got); err != nil {
 		t.Fatal(err)
 	}
@@ -170,7 +170,7 @@ func getIdentity(t *testing.T, c client.Client, id *leashv1alpha1.AgentIdentity)
 
 func setPolicyFrozen(t *testing.T, c client.Client, name, ns string, frozen bool) {
 	t.Helper()
-	p := &leashv1alpha1.AgentPolicy{}
+	p := &leashv1.AgentPolicy{}
 	if err := c.Get(context.Background(), types.NamespacedName{Name: name, Namespace: ns}, p); err != nil {
 		t.Fatal(err)
 	}
@@ -202,7 +202,7 @@ func TestIdentityLifecycle(t *testing.T) {
 	if !controllerutil.ContainsFinalizer(got, IdentityFinalizer) {
 		t.Fatal("finalizer not added")
 	}
-	if got.Status.Phase != leashv1alpha1.PhaseActive {
+	if got.Status.Phase != leashv1.PhaseActive {
 		t.Fatalf("phase = %q", got.Status.Phase)
 	}
 	assertIdentityReady(t, got, metav1.ConditionTrue)
@@ -230,7 +230,7 @@ func TestIdentityLifecycle(t *testing.T) {
 	}
 	reconcileIdentity(t, r, id)
 	got = getIdentity(t, c, id)
-	if got.Status.Phase != leashv1alpha1.PhaseFrozen || got.Status.FrozenAt == nil {
+	if got.Status.Phase != leashv1.PhaseFrozen || got.Status.FrozenAt == nil {
 		t.Fatalf("want Frozen with frozenAt, got %#v", got.Status)
 	}
 	if !v.entities[vs.EntityID].disabled {
@@ -240,7 +240,7 @@ func TestIdentityLifecycle(t *testing.T) {
 	setPolicyFrozen(t, c, "claude", "agents", false)
 	reconcileIdentity(t, r, id)
 	got = getIdentity(t, c, id)
-	if got.Status.Phase != leashv1alpha1.PhaseActive || got.Status.FrozenAt != nil || v.entities[vs.EntityID].disabled {
+	if got.Status.Phase != leashv1.PhaseActive || got.Status.FrozenAt != nil || v.entities[vs.EntityID].disabled {
 		t.Fatalf("want Active and entity enabled, got %#v", got.Status)
 	}
 
@@ -252,7 +252,7 @@ func TestIdentityLifecycle(t *testing.T) {
 	if len(v.policies) != 0 || len(v.roles) != 0 || len(v.entities) != 0 {
 		t.Fatalf("vault not cleaned up: policies=%v roles=%v entities=%v", v.policies, v.roles, v.entities)
 	}
-	if err := c.Get(ctx, client.ObjectKeyFromObject(id), &leashv1alpha1.AgentIdentity{}); !apierrors.IsNotFound(err) {
+	if err := c.Get(ctx, client.ObjectKeyFromObject(id), &leashv1.AgentIdentity{}); !apierrors.IsNotFound(err) {
 		t.Fatalf("identity should be gone, got %v", err)
 	}
 }
@@ -262,7 +262,7 @@ func TestIdentityAdoptedEntityIsReenabledNotDeleted(t *testing.T) {
 	v := newFakeVault()
 	// Vault already made an entity on an earlier login.
 	v.entities["vault-made"] = &fakeEntity{name: "entity_1234", alias: "agents/claude-agent", disabled: true}
-	id := newIdentity(func(id *leashv1alpha1.AgentIdentity) { id.Spec.PolicyRef = nil })
+	id := newIdentity(func(id *leashv1.AgentIdentity) { id.Spec.PolicyRef = nil })
 	r, c := newIdentityReconciler(t, v, id)
 
 	reconcileIdentity(t, r, id)
@@ -285,7 +285,7 @@ func TestIdentityAdoptedEntityIsReenabledNotDeleted(t *testing.T) {
 
 func TestIdentityKeepsExistingServiceAccount(t *testing.T) {
 	existing := &corev1.ServiceAccount{ObjectMeta: metav1.ObjectMeta{Name: "claude-agent", Namespace: "agents", Labels: map[string]string{"team": "ai"}}}
-	id := newIdentity(func(id *leashv1alpha1.AgentIdentity) { id.Spec.PolicyRef = nil })
+	id := newIdentity(func(id *leashv1.AgentIdentity) { id.Spec.PolicyRef = nil })
 	r, c := newIdentityReconciler(t, newFakeVault(), id, existing)
 
 	reconcileIdentity(t, r, id)
@@ -329,7 +329,7 @@ func TestIdentityMissingPolicyRef(t *testing.T) {
 func TestIdentityVaultErrorIsReported(t *testing.T) {
 	v := newFakeVault()
 	v.failWith = fmt.Errorf("permission denied")
-	id := newIdentity(func(id *leashv1alpha1.AgentIdentity) { id.Spec.PolicyRef = nil })
+	id := newIdentity(func(id *leashv1.AgentIdentity) { id.Spec.PolicyRef = nil })
 	r, c := newIdentityReconciler(t, v, id)
 
 	req := ctrl.Request{NamespacedName: types.NamespacedName{Name: id.Name, Namespace: id.Namespace}}
@@ -362,7 +362,7 @@ func TestValidateIdentity(t *testing.T) {
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
-			id := newIdentity(func(id *leashv1alpha1.AgentIdentity) {
+			id := newIdentity(func(id *leashv1.AgentIdentity) {
 				id.Spec.Vault.SecretPaths = tc.paths
 				id.Spec.Vault.RevokeOnFreeze = tc.revoke
 				if tc.ttl != 0 {
@@ -384,7 +384,7 @@ func TestValidateIdentity(t *testing.T) {
 }
 
 func TestVaultPolicyHCL(t *testing.T) {
-	id := newIdentity(func(id *leashv1alpha1.AgentIdentity) {
+	id := newIdentity(func(id *leashv1.AgentIdentity) {
 		id.Spec.Vault.SecretPaths = []string{"secret/data/b", "secret/data/a", "secret/data/b"}
 	})
 	want := `# Managed by Leash AgentIdentity agents/claude. Do not edit.
@@ -402,10 +402,10 @@ path "secret/data/b" {
 	}
 }
 
-func assertIdentityReady(t *testing.T, id *leashv1alpha1.AgentIdentity, want metav1.ConditionStatus) {
+func assertIdentityReady(t *testing.T, id *leashv1.AgentIdentity, want metav1.ConditionStatus) {
 	t.Helper()
 	for _, c := range id.Status.Conditions {
-		if c.Type == leashv1alpha1.ConditionReady {
+		if c.Type == leashv1.ConditionReady {
 			if c.Status != want {
 				t.Fatalf("Ready = %s (%s: %s), want %s", c.Status, c.Reason, c.Message, want)
 			}
@@ -415,10 +415,10 @@ func assertIdentityReady(t *testing.T, id *leashv1alpha1.AgentIdentity, want met
 	t.Fatal("no Ready condition")
 }
 
-func assertIdentityReason(t *testing.T, id *leashv1alpha1.AgentIdentity, status metav1.ConditionStatus, reason string) {
+func assertIdentityReason(t *testing.T, id *leashv1.AgentIdentity, status metav1.ConditionStatus, reason string) {
 	t.Helper()
 	for _, c := range id.Status.Conditions {
-		if c.Type == leashv1alpha1.ConditionReady {
+		if c.Type == leashv1.ConditionReady {
 			if c.Status != status || c.Reason != reason {
 				t.Fatalf("Ready = %s/%s (%s), want %s/%s", c.Status, c.Reason, c.Message, status, reason)
 			}
@@ -430,7 +430,7 @@ func assertIdentityReason(t *testing.T, id *leashv1alpha1.AgentIdentity, status 
 
 func TestFreezeRevokesLeases(t *testing.T) {
 	v := newFakeVault()
-	id := newIdentity(func(id *leashv1alpha1.AgentIdentity) {
+	id := newIdentity(func(id *leashv1.AgentIdentity) {
 		id.Spec.Vault.SecretPaths = []string{"database/creds/claude-agent", "aws/creds/*"}
 		id.Spec.Vault.RevokeOnFreeze = []string{"database/creds/claude-agent", "aws/creds/claude"}
 	})
@@ -446,7 +446,7 @@ func TestFreezeRevokesLeases(t *testing.T) {
 		t.Fatal("a failed revocation should be retried")
 	}
 	got := getIdentity(t, c, id)
-	if got.Status.Phase != leashv1alpha1.PhaseFrozen || got.Status.LeasesRevokedAt != nil {
+	if got.Status.Phase != leashv1.PhaseFrozen || got.Status.LeasesRevokedAt != nil {
 		t.Fatalf("after failure: %+v", got.Status)
 	}
 	assertIdentityReady(t, got, metav1.ConditionFalse)
@@ -457,7 +457,7 @@ func TestFreezeRevokesLeases(t *testing.T) {
 		t.Fatalf("revoked = %v", v.revoked)
 	}
 	got = getIdentity(t, c, id)
-	if got.Status.LeasesRevokedAt == nil || got.Status.Phase != leashv1alpha1.PhaseFrozen {
+	if got.Status.LeasesRevokedAt == nil || got.Status.Phase != leashv1.PhaseFrozen {
 		t.Fatalf("status = %+v", got.Status)
 	}
 	assertIdentityReady(t, got, metav1.ConditionTrue)
@@ -500,7 +500,7 @@ func TestLeasePrefixAllowed(t *testing.T) {
 
 func TestIdentityJWTAuth(t *testing.T) {
 	v := newFakeVault()
-	id := newIdentity(func(id *leashv1alpha1.AgentIdentity) { id.Spec.Vault.AuthMethod = AuthMethodJWT })
+	id := newIdentity(func(id *leashv1.AgentIdentity) { id.Spec.Vault.AuthMethod = AuthMethodJWT })
 	r, c := newIdentityReconciler(t, v, id, newPolicy(nil))
 	reconcileIdentity(t, r, id)
 
@@ -538,9 +538,9 @@ func TestIdentityJWTAuth(t *testing.T) {
 }
 
 func TestIdentityPolicyLinked(t *testing.T) {
-	linked := func(t *testing.T, id *leashv1alpha1.AgentIdentity, status metav1.ConditionStatus, reason string) {
+	linked := func(t *testing.T, id *leashv1.AgentIdentity, status metav1.ConditionStatus, reason string) {
 		t.Helper()
-		c := meta.FindStatusCondition(id.Status.Conditions, leashv1alpha1.ConditionPolicyLinked)
+		c := meta.FindStatusCondition(id.Status.Conditions, leashv1.ConditionPolicyLinked)
 		if c == nil || c.Status != status || c.Reason != reason {
 			t.Fatalf("PolicyLinked = %+v, want %s/%s", c, status, reason)
 		}
@@ -556,7 +556,7 @@ func TestIdentityPolicyLinked(t *testing.T) {
 	reconcileIdentity(t, r, id)
 	linked(t, getIdentity(t, c, id), metav1.ConditionFalse, ReasonPolicyNotFound)
 
-	id = newIdentity(func(id *leashv1alpha1.AgentIdentity) { id.Spec.PolicyRef = nil })
+	id = newIdentity(func(id *leashv1.AgentIdentity) { id.Spec.PolicyRef = nil })
 	r, c = newIdentityReconciler(t, newFakeVault(), id)
 	rec := record.NewFakeRecorder(10)
 	r.Recorder = rec

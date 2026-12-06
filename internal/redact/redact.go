@@ -16,7 +16,7 @@ import (
 	"sort"
 	"strings"
 
-	leashv1alpha1 "github.com/simplyzee/leash/api/v1alpha1"
+	leashv1 "github.com/simplyzee/leash/api/v1"
 )
 
 // MaxMessage is the largest message scanned. Bigger ones are withheld.
@@ -69,14 +69,14 @@ type Redactor struct {
 
 // New builds a Redactor from a policy's settings. It returns nil when
 // redaction is turned off. A nil spec means the defaults.
-func New(spec *leashv1alpha1.Redaction) (*Redactor, error) {
+func New(spec *leashv1.Redaction) (*Redactor, error) {
 	if spec != nil && spec.Enabled != nil && !*spec.Enabled {
 		return nil, nil
 	}
 	r := &Redactor{}
 	names := []string{Default}
 	if spec != nil {
-		r.block = spec.Action == leashv1alpha1.RedactBlock
+		r.block = spec.Action == leashv1.RedactBlock
 		if len(spec.Detectors) > 0 {
 			names = spec.Detectors
 		}

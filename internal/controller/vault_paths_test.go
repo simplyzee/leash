@@ -8,13 +8,13 @@ import (
 	"strings"
 	"testing"
 
-	leashv1alpha1 "github.com/simplyzee/leash/api/v1alpha1"
+	leashv1 "github.com/simplyzee/leash/api/v1"
 )
 
 func TestVaultPathsAllowed(t *testing.T) {
 	allowed := []string{"secret/data/agents/{namespace}/", "database/creds/{namespace}-reader"}
-	id := func(ns string, paths ...string) *leashv1alpha1.AgentIdentity {
-		i := newIdentity(func(i *leashv1alpha1.AgentIdentity) { i.Spec.Vault.SecretPaths = paths })
+	id := func(ns string, paths ...string) *leashv1.AgentIdentity {
+		i := newIdentity(func(i *leashv1.AgentIdentity) { i.Spec.Vault.SecretPaths = paths })
 		i.Namespace = ns
 		return i
 	}
@@ -44,7 +44,7 @@ func TestVaultPathsAllowed(t *testing.T) {
 
 func TestDotSegmentsRefused(t *testing.T) {
 	for _, p := range []string{"secret/data/agents/a/../b", "secret/./data/x"} {
-		i := newIdentity(func(i *leashv1alpha1.AgentIdentity) { i.Spec.Vault.SecretPaths = []string{p} })
+		i := newIdentity(func(i *leashv1.AgentIdentity) { i.Spec.Vault.SecretPaths = []string{p} })
 		if err := ValidateIdentity(i); err == nil || !strings.Contains(err.Error(), ". and ..") {
 			t.Errorf("%q: %v", p, err)
 		}
@@ -69,7 +69,7 @@ func TestIdentityOutsideAllowlistLosesVaultAccess(t *testing.T) {
 	if len(v.policies) != 0 || len(v.roles) != 0 {
 		t.Fatalf("Vault objects left behind: %v %v", v.policies, v.roles)
 	}
-	if got.Status.Vault != nil || got.Status.Phase != leashv1alpha1.PhaseError {
+	if got.Status.Vault != nil || got.Status.Phase != leashv1.PhaseError {
 		t.Fatalf("status = %#v", got.Status)
 	}
 	assertIdentityReady(t, got, "False")

@@ -19,7 +19,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/manager"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	leashv1alpha1 "github.com/simplyzee/leash/api/v1alpha1"
+	leashv1 "github.com/simplyzee/leash/api/v1"
 )
 
 // DefaultRunRetention is how long a Completed AgentRun is kept.
@@ -56,13 +56,13 @@ func (r *AgentRunReconciler) retention() time.Duration {
 
 // Reconcile updates one AgentRun's lifecycle.
 func (r *AgentRunReconciler) Reconcile(ctx context.Context, req reconcile.Request) (reconcile.Result, error) {
-	run := &leashv1alpha1.AgentRun{}
+	run := &leashv1.AgentRun{}
 	if err := r.Get(ctx, req.NamespacedName, run); err != nil {
 		return reconcile.Result{}, client.IgnoreNotFound(err)
 	}
 	now := r.clock()
 
-	if run.Status.Phase != leashv1alpha1.RunCompleted {
+	if run.Status.Phase != leashv1.RunCompleted {
 		running, err := r.podRunning(ctx, run)
 		if err != nil {
 			return reconcile.Result{}, err
@@ -73,7 +73,7 @@ func (r *AgentRunReconciler) Reconcile(ctx context.Context, req reconcile.Reques
 		}
 		ended := metav1.NewTime(now.UTC().Truncate(time.Second))
 		patch, err := json.Marshal(map[string]interface{}{
-			"status": map[string]interface{}{"phase": leashv1alpha1.RunCompleted, "endedAt": ended},
+			"status": map[string]interface{}{"phase": leashv1.RunCompleted, "endedAt": ended},
 		})
 		if err != nil {
 			return reconcile.Result{}, err
@@ -81,7 +81,7 @@ func (r *AgentRunReconciler) Reconcile(ctx context.Context, req reconcile.Reques
 		if err := r.Status().Patch(ctx, run, client.RawPatch(types.MergePatchType, patch)); err != nil {
 			return reconcile.Result{}, client.IgnoreNotFound(err)
 		}
-		run.Status.Phase, run.Status.EndedAt = leashv1alpha1.RunCompleted, &ended
+		run.Status.Phase, run.Status.EndedAt = leashv1.RunCompleted, &ended
 	}
 
 	ended := run.CreationTimestamp.Time
@@ -96,7 +96,7 @@ func (r *AgentRunReconciler) Reconcile(ctx context.Context, req reconcile.Reques
 }
 
 // podRunning reports whether the run's pod still exists and has not finished.
-func (r *AgentRunReconciler) podRunning(ctx context.Context, run *leashv1alpha1.AgentRun) (bool, error) {
+func (r *AgentRunReconciler) podRunning(ctx context.Context, run *leashv1.AgentRun) (bool, error) {
 	pod := &corev1.Pod{}
 	reader := r.PodReader
 	if reader == nil {
@@ -122,7 +122,7 @@ func (r *AgentRunReconciler) podRunning(ctx context.Context, run *leashv1alpha1.
 // same name, so a run completes as soon as its pod goes.
 func (r *AgentRunReconciler) SetupWithManager(mgr manager.Manager) error {
 	return builder.ControllerManagedBy(mgr).
-		For(&leashv1alpha1.AgentRun{}).
+		For(&leashv1.AgentRun{}).
 		Watches(&corev1.Pod{}, handler.EnqueueRequestsFromMapFunc(func(_ context.Context, obj client.Object) []reconcile.Request {
 			return []reconcile.Request{{NamespacedName: types.NamespacedName{Namespace: obj.GetNamespace(), Name: obj.GetName()}}}
 		}), builder.OnlyMetadata).

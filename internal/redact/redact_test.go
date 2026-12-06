@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	leashv1alpha1 "github.com/simplyzee/leash/api/v1alpha1"
+	leashv1 "github.com/simplyzee/leash/api/v1"
 )
 
 // Fake secrets, built at run time so scanners don't flag this file.
@@ -22,7 +22,7 @@ var (
 	pem       = pemHeader + "\nMIIEowIBAAKCAQEAuexample\nline2\n" + pemFooter
 )
 
-func mustNew(t *testing.T, spec *leashv1alpha1.Redaction) *Redactor {
+func mustNew(t *testing.T, spec *leashv1.Redaction) *Redactor {
 	t.Helper()
 	r, err := New(spec)
 	if err != nil {
@@ -62,7 +62,7 @@ func TestDefaultDetectors(t *testing.T) {
 }
 
 func TestNoFalsePositives(t *testing.T) {
-	r := mustNew(t, &leashv1alpha1.Redaction{Detectors: []string{"default", "password-assignment"}})
+	r := mustNew(t, &leashv1.Redaction{Detectors: []string{"default", "password-assignment"}})
 	for _, s := range []string{
 		"commit 3f9c2a7b8e1d4c5f6a7b8c9d0e1f2a3b4c5d6e7f",
 		"id 123e4567-e89b-12d3-a456-426614174000",
@@ -79,7 +79,7 @@ func TestNoFalsePositives(t *testing.T) {
 }
 
 func TestPasswordAssignmentKeepsTheKey(t *testing.T) {
-	r := mustNew(t, &leashv1alpha1.Redaction{Detectors: []string{"password-assignment"}})
+	r := mustNew(t, &leashv1.Redaction{Detectors: []string{"password-assignment"}})
 	counts := map[string]int{}
 	got := r.String(`DB_PASSWORD=hunter2hunter2 and "api_key": "abcdef123456"`, counts)
 	want := `DB_PASSWORD=[REDACTED password-assignment] and "api_key": "[REDACTED password-assignment]"`
@@ -88,7 +88,7 @@ func TestPasswordAssignmentKeepsTheKey(t *testing.T) {
 	}
 	// A value another detector already replaced isn't replaced again.
 	counts = map[string]int{}
-	r2 := mustNew(t, &leashv1alpha1.Redaction{Detectors: []string{"default", "password-assignment"}})
+	r2 := mustNew(t, &leashv1.Redaction{Detectors: []string{"default", "password-assignment"}})
 	if got := r2.String("api_key="+ghToken, counts); got != "api_key=[REDACTED github-token]" || counts["password-assignment"] != 0 {
 		t.Fatalf("got %q (%v)", got, counts)
 	}
@@ -142,7 +142,7 @@ func TestMessageStructuredAndResources(t *testing.T) {
 }
 
 func TestMessageBlock(t *testing.T) {
-	r := mustNew(t, &leashv1alpha1.Redaction{Action: leashv1alpha1.RedactBlock})
+	r := mustNew(t, &leashv1.Redaction{Action: leashv1.RedactBlock})
 	out, res := r.Message(toolResult("here: " + ghToken))
 	if !strings.Contains(res.Withheld, "github-token") || strings.Contains(string(out), ghToken) {
 		t.Fatalf("%s %+v", out, res)
@@ -192,16 +192,16 @@ func TestMessageEdges(t *testing.T) {
 
 func TestNewSettings(t *testing.T) {
 	off := false
-	if r, err := New(&leashv1alpha1.Redaction{Enabled: &off}); r != nil || err != nil {
+	if r, err := New(&leashv1.Redaction{Enabled: &off}); r != nil || err != nil {
 		t.Fatalf("turned off: %v %v", r, err)
 	}
-	if _, err := New(&leashv1alpha1.Redaction{Detectors: []string{"no-such"}}); err == nil || !strings.Contains(err.Error(), "no-such") {
+	if _, err := New(&leashv1.Redaction{Detectors: []string{"no-such"}}); err == nil || !strings.Contains(err.Error(), "no-such") {
 		t.Fatalf("err = %v", err)
 	}
-	if _, err := New(&leashv1alpha1.Redaction{Patterns: []leashv1alpha1.RedactionPattern{{Name: "bad", Regex: "(unclosed"}}}); err == nil || !strings.Contains(err.Error(), `"bad"`) {
+	if _, err := New(&leashv1.Redaction{Patterns: []leashv1.RedactionPattern{{Name: "bad", Regex: "(unclosed"}}}); err == nil || !strings.Contains(err.Error(), `"bad"`) {
 		t.Fatalf("err = %v", err)
 	}
-	r := mustNew(t, &leashv1alpha1.Redaction{Detectors: []string{"jwt"}, Patterns: []leashv1alpha1.RedactionPattern{{Name: "employee-id", Regex: `EMP-[0-9]{6}`}}})
+	r := mustNew(t, &leashv1.Redaction{Detectors: []string{"jwt"}, Patterns: []leashv1.RedactionPattern{{Name: "employee-id", Regex: `EMP-[0-9]{6}`}}})
 	counts := map[string]int{}
 	got := r.String("EMP-123456 "+ghToken+" "+jwtToken, counts)
 	if got != "[REDACTED employee-id] "+ghToken+" [REDACTED jwt]" {

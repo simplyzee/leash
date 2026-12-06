@@ -13,7 +13,7 @@ import (
 	"k8s.io/apimachinery/pkg/util/intstr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	leashv1alpha1 "github.com/simplyzee/leash/api/v1alpha1"
+	leashv1 "github.com/simplyzee/leash/api/v1"
 )
 
 // namespaceNameLabel is set on every namespace by Kubernetes 1.21 and later.
@@ -39,11 +39,11 @@ type KubernetesBackend struct {
 
 var _ Backend = &KubernetesBackend{}
 
-func (b *KubernetesBackend) Name() string { return leashv1alpha1.BackendKubernetes }
+func (b *KubernetesBackend) Name() string { return string(leashv1.BackendKubernetes) }
 
 func (b *KubernetesBackend) NewObject() client.Object { return &networkingv1.NetworkPolicy{} }
 
-func (b *KubernetesBackend) Apply(p *leashv1alpha1.AgentPolicy, obj client.Object) ([]string, error) {
+func (b *KubernetesBackend) Apply(p *leashv1.AgentPolicy, obj client.Object) ([]string, error) {
 	np, ok := obj.(*networkingv1.NetworkPolicy)
 	if !ok {
 		return nil, fmt.Errorf("kubernetes backend: expected *networkingv1.NetworkPolicy, got %T", obj)
@@ -58,7 +58,7 @@ func (b *KubernetesBackend) Apply(p *leashv1alpha1.AgentPolicy, obj client.Objec
 
 // BuildNetworkPolicySpec returns the NetworkPolicy spec for p and warnings for any
 // rules that could not be enforced.
-func BuildNetworkPolicySpec(p *leashv1alpha1.AgentPolicy, gw *GatewayTarget) (networkingv1.NetworkPolicySpec, []string, error) {
+func BuildNetworkPolicySpec(p *leashv1.AgentPolicy, gw *GatewayTarget) (networkingv1.NetworkPolicySpec, []string, error) {
 	if err := ValidatePolicy(p); err != nil {
 		return networkingv1.NetworkPolicySpec{}, nil, err
 	}

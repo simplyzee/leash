@@ -1,7 +1,9 @@
 # Checks who decides a ToolApproval (design 0001):
 # - spec.decidedBy must be the Kubernetes user making the decision;
 # - only the Leash gateway may record a Slack decision (decidedBy slack:<id>);
-# - an agent's own ServiceAccount can't decide its tool call.
+# - an agent's own ServiceAccount can't decide its tool call;
+# - the Leash operator, which may rewrite ToolApprovals to migrate their
+#   storage, can't decide one.
 # Kubernetes 1.30+. The Helm chart renders the same policy (admissionPolicy.enabled).
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
@@ -24,6 +26,8 @@ spec:
     expression: request.userInfo.username
   - name: gateway
     expression: "'system:serviceaccount:leash-system:leash-gateway'"
+  - name: operator
+    expression: "'system:serviceaccount:leash-system:leash-controller-manager'"
   validations:
   - expression: >-
       !variables.newDecision || (has(object.spec.decidedBy) && object.spec.decidedBy != '')
@@ -41,6 +45,8 @@ spec:
       !variables.newDecision || !has(object.spec.serviceAccount) ||
       variables.user != 'system:serviceaccount:' + object.metadata.namespace + ':' + object.spec.serviceAccount
     message: an agent can't decide its own tool call
+  - expression: "!variables.newDecision || variables.user != variables.operator"
+    message: the Leash operator can't decide tool calls
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding

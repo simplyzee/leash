@@ -24,7 +24,7 @@ import (
 	"k8s.io/client-go/rest"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	leashv1alpha1 "github.com/simplyzee/leash/api/v1alpha1"
+	leashv1 "github.com/simplyzee/leash/api/v1"
 	"github.com/simplyzee/leash/internal/gateway"
 )
 
@@ -64,11 +64,11 @@ func applyAdmissionPolicy(t *testing.T) {
 	}
 }
 
-func pendingApproval(t *testing.T, name string) *leashv1alpha1.ToolApproval {
+func pendingApproval(t *testing.T, name string) *leashv1.ToolApproval {
 	t.Helper()
-	ta := &leashv1alpha1.ToolApproval{
+	ta := &leashv1.ToolApproval{
 		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: ns},
-		Spec: leashv1alpha1.ToolApprovalSpec{Policy: "agent", Pod: "agent-0", ServiceAccount: "agent-sa",
+		Spec: leashv1.ToolApprovalSpec{Policy: "agent", Pod: "agent-0", ServiceAccount: "agent-sa",
 			Server: "github", Tool: "merge_pull_request"},
 	}
 	if err := k8s.Create(context.Background(), ta); err != nil {
@@ -78,9 +78,9 @@ func pendingApproval(t *testing.T, name string) *leashv1alpha1.ToolApproval {
 }
 
 // decide patches a decision as c, with decidedBy who ("" leaves it out).
-func decide(c client.Client, ta *leashv1alpha1.ToolApproval, who string) error {
+func decide(c client.Client, ta *leashv1.ToolApproval, who string) error {
 	cur := ta.DeepCopy()
-	cur.Spec.Decision = leashv1alpha1.DecisionApproved
+	cur.Spec.Decision = leashv1.DecisionApproved
 	cur.Spec.DecidedBy = who
 	if who != "" {
 		now := metav1.Now()
@@ -113,6 +113,7 @@ func TestToolApprovalDecisionsPolicy(t *testing.T) {
 		{"own name", alice, "alice@example.com", ""},
 		{"the gateway, for Slack", as(t, "system:serviceaccount:leash-system:leash-gateway"), gateway.SlackDecider("U123"), ""},
 		{"the gateway, as itself", as(t, "system:serviceaccount:leash-system:leash-gateway"), "system:serviceaccount:leash-system:leash-gateway", "must be your user name"},
+		{"the operator", as(t, "system:serviceaccount:leash-system:leash-controller-manager"), "system:serviceaccount:leash-system:leash-controller-manager", "the Leash operator can't decide"},
 	}
 	for i, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -129,8 +130,8 @@ func TestToolApprovalDecisionsPolicy(t *testing.T) {
 
 	// The gateway creates ToolApprovals without a decision: allowed.
 	gw := as(t, "system:serviceaccount:leash-system:leash-gateway")
-	created := &leashv1alpha1.ToolApproval{ObjectMeta: metav1.ObjectMeta{Name: "from-gateway", Namespace: ns},
-		Spec: leashv1alpha1.ToolApprovalSpec{Policy: "agent", Pod: "agent-0", Server: "github", Tool: "x"}}
+	created := &leashv1.ToolApproval{ObjectMeta: metav1.ObjectMeta{Name: "from-gateway", Namespace: ns},
+		Spec: leashv1.ToolApprovalSpec{Policy: "agent", Pod: "agent-0", Server: "github", Tool: "x"}}
 	if err := gw.Create(context.Background(), created); err != nil {
 		t.Fatalf("the gateway creating a ToolApproval: %v", err)
 	}
@@ -139,7 +140,7 @@ func TestToolApprovalDecisionsPolicy(t *testing.T) {
 	if err := decide(alice, decided, "alice@example.com"); err != nil {
 		t.Fatal(err)
 	}
-	cur := &leashv1alpha1.ToolApproval{}
+	cur := &leashv1.ToolApproval{}
 	_ = k8s.Get(context.Background(), client.ObjectKeyFromObject(decided), cur)
 	cur.Spec.Reason = "checked the diff"
 	if err := as(t, "carol@example.com").Update(context.Background(), cur); err != nil {

@@ -25,7 +25,7 @@ import (
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 
-	leashv1alpha1 "github.com/simplyzee/leash/api/v1alpha1"
+	leashv1 "github.com/simplyzee/leash/api/v1"
 	"github.com/simplyzee/leash/internal/audit"
 	"github.com/simplyzee/leash/internal/redact"
 	"github.com/simplyzee/leash/internal/toolrules"
@@ -62,7 +62,7 @@ type AgentPolicyReconciler struct {
 // frozen, to catch workloads scaled back up or created since.
 const frozenRecheck = 30 * time.Second
 
-func (r *AgentPolicyReconciler) audit(p *leashv1alpha1.AgentPolicy, action, reason string) {
+func (r *AgentPolicyReconciler) audit(p *leashv1.AgentPolicy, action, reason string) {
 	if r.Audit != nil {
 		r.Audit.Record(audit.Event{Source: "operator", Action: action, Namespace: p.Namespace, Policy: p.Name, Reason: reason})
 	}
@@ -79,7 +79,7 @@ func (r *AgentPolicyReconciler) audit(p *leashv1alpha1.AgentPolicy, action, reas
 func (r *AgentPolicyReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
 	log := logf.FromContext(ctx)
 
-	policy := &leashv1alpha1.AgentPolicy{}
+	policy := &leashv1.AgentPolicy{}
 	if err := r.Get(ctx, req.NamespacedName, policy); err != nil {
 		return ctrl.Result{}, client.IgnoreNotFound(err)
 	}
@@ -89,12 +89,12 @@ func (r *AgentPolicyReconciler) Reconcile(ctx context.Context, req ctrl.Request)
 	}
 
 	original := policy.Status.DeepCopy()
-	policy.Status.Backend = r.Backend.Name()
+	policy.Status.Backend = leashv1.NetworkBackend(r.Backend.Name())
 
 	if err := ValidatePolicy(policy); err != nil {
 		// Bad input will not fix itself: report it and wait for the spec to change.
 		// Any previously generated policy is left in place.
-		setReady(policy, leashv1alpha1.PhaseError, metav1.ConditionFalse, ReasonInvalidPolicy, err.Error())
+		setReady(policy, leashv1.PhaseError, metav1.ConditionFalse, ReasonInvalidPolicy, err.Error())
 		r.Recorder.Event(policy, corev1.EventTypeWarning, ReasonInvalidPolicy, err.Error())
 		return ctrl.Result{}, r.updateStatus(ctx, policy, original)
 	}
@@ -122,7 +122,7 @@ func (r *AgentPolicyReconciler) Reconcile(ctx context.Context, req ctrl.Request)
 	})
 	if err != nil {
 		msg := fmt.Sprintf("writing %s network policy %s: %v", r.Backend.Name(), obj.GetName(), err)
-		setReady(policy, leashv1alpha1.PhaseError, metav1.ConditionFalse, ReasonBackendError, msg)
+		setReady(policy, leashv1.PhaseError, metav1.ConditionFalse, ReasonBackendError, msg)
 		if serr := r.updateStatus(ctx, policy, original); serr != nil {
 			log.Error(serr, "updating status")
 		}
@@ -133,7 +133,7 @@ func (r *AgentPolicyReconciler) Reconcile(ctx context.Context, req ctrl.Request)
 	}
 	policy.Status.NetworkPolicy = obj.GetName()
 
-	wasFrozen := original.Phase == leashv1alpha1.PhaseFrozen
+	wasFrozen := original.Phase == leashv1.PhaseFrozen
 	if policy.Spec.Frozen {
 		if !wasFrozen {
 			now := metav1.Now()
@@ -141,14 +141,14 @@ func (r *AgentPolicyReconciler) Reconcile(ctx context.Context, req ctrl.Request)
 			r.Recorder.Event(policy, corev1.EventTypeWarning, ReasonFrozen, "Kill switch engaged: all egress from the selected agents is denied")
 			r.audit(policy, audit.ActionFreeze, "kill switch engaged: all egress denied")
 		}
-		setReady(policy, leashv1alpha1.PhaseFrozen, metav1.ConditionTrue, ReasonFrozen, "Kill switch engaged: all egress denied")
+		setReady(policy, leashv1.PhaseFrozen, metav1.ConditionTrue, ReasonFrozen, "Kill switch engaged: all egress denied")
 	} else {
 		if wasFrozen {
 			policy.Status.FrozenAt = nil
 			r.Recorder.Event(policy, corev1.EventTypeNormal, ReasonUnfrozen, "Kill switch released: egress restored to the allowlist")
 			r.audit(policy, audit.ActionUnfreeze, "kill switch released: egress restored to the allowlist")
 		}
-		setReady(policy, leashv1alpha1.PhaseEnforced, metav1.ConditionTrue, ReasonEnforced,
+		setReady(policy, leashv1.PhaseEnforced, metav1.ConditionTrue, ReasonEnforced,
 			fmt.Sprintf("Egress allowlist enforced by %s network policy %s", r.Backend.Name(), obj.GetName()))
 	}
 	warnings = append(warnings, toolRuleWarnings(policy)...)
@@ -175,7 +175,7 @@ func (r *AgentPolicyReconciler) Reconcile(ctx context.Context, req ctrl.Request)
 
 // reconcileScale scales the agents' workloads to zero while frozen (when
 // spec.onFreeze.scaleToZero is set), and restores them afterwards.
-func (r *AgentPolicyReconciler) reconcileScale(ctx context.Context, p *leashv1alpha1.AgentPolicy, original *leashv1alpha1.AgentPolicyStatus) (ctrl.Result, error) {
+func (r *AgentPolicyReconciler) reconcileScale(ctx context.Context, p *leashv1.AgentPolicy, original *leashv1.AgentPolicyStatus) (ctrl.Result, error) {
 	scale := p.Spec.Frozen && p.Spec.OnFreeze != nil && p.Spec.OnFreeze.ScaleToZero
 	if !scale {
 		if len(p.Status.ScaledDown) == 0 {
@@ -207,11 +207,11 @@ func (r *AgentPolicyReconciler) reconcileScale(ctx context.Context, p *leashv1al
 	if note != "" {
 		msg += "; " + note
 	}
-	setReady(p, leashv1alpha1.PhaseFrozen, metav1.ConditionTrue, ReasonFrozen, msg)
+	setReady(p, leashv1.PhaseFrozen, metav1.ConditionTrue, ReasonFrozen, msg)
 	return ctrl.Result{RequeueAfter: frozenRecheck}, nil
 }
 
-func describeScaled(ws []leashv1alpha1.ScaledWorkload) string {
+func describeScaled(ws []leashv1.ScaledWorkload) string {
 	parts := make([]string, 0, len(ws))
 	for _, w := range ws {
 		parts = append(parts, fmt.Sprintf("%s/%s (%d replicas)", w.Kind, w.Name, w.Replicas))
@@ -219,11 +219,11 @@ func describeScaled(ws []leashv1alpha1.ScaledWorkload) string {
 	return strings.Join(parts, ", ")
 }
 
-func setReady(p *leashv1alpha1.AgentPolicy, phase string, status metav1.ConditionStatus, reason, message string) {
+func setReady(p *leashv1.AgentPolicy, phase leashv1.Phase, status metav1.ConditionStatus, reason, message string) {
 	p.Status.Phase = phase
 	p.Status.ObservedGeneration = p.Generation
 	meta.SetStatusCondition(&p.Status.Conditions, metav1.Condition{
-		Type:               leashv1alpha1.ConditionReady,
+		Type:               leashv1.ConditionReady,
 		Status:             status,
 		Reason:             reason,
 		Message:            message,
@@ -231,9 +231,9 @@ func setReady(p *leashv1alpha1.AgentPolicy, phase string, status metav1.Conditio
 	})
 }
 
-func (r *AgentPolicyReconciler) setDegraded(p *leashv1alpha1.AgentPolicy, original *leashv1alpha1.AgentPolicyStatus, warnings []string) {
+func (r *AgentPolicyReconciler) setDegraded(p *leashv1.AgentPolicy, original *leashv1.AgentPolicyStatus, warnings []string) {
 	cond := metav1.Condition{
-		Type:               leashv1alpha1.ConditionDegraded,
+		Type:               leashv1.ConditionDegraded,
 		Status:             metav1.ConditionFalse,
 		Reason:             ReasonAllRulesEnforced,
 		Message:            fmt.Sprintf("All rules are enforced by the %s backend", r.Backend.Name()),
@@ -243,7 +243,7 @@ func (r *AgentPolicyReconciler) setDegraded(p *leashv1alpha1.AgentPolicy, origin
 		cond.Status = metav1.ConditionTrue
 		cond.Reason = ReasonUnsupportedRules
 		cond.Message = strings.Join(warnings, "; ")
-		if prev := meta.FindStatusCondition(original.Conditions, leashv1alpha1.ConditionDegraded); prev == nil || prev.Message != cond.Message {
+		if prev := meta.FindStatusCondition(original.Conditions, leashv1.ConditionDegraded); prev == nil || prev.Message != cond.Message {
 			r.Recorder.Event(p, corev1.EventTypeWarning, ReasonUnsupportedRules, cond.Message)
 		}
 	}
@@ -256,7 +256,7 @@ func (r *AgentPolicyReconciler) setDegraded(p *leashv1alpha1.AgentPolicy, origin
 // FieldOwner is the field manager the operator writes status as.
 const FieldOwner = "leash-operator"
 
-func (r *AgentPolicyReconciler) updateStatus(ctx context.Context, p *leashv1alpha1.AgentPolicy, original *leashv1alpha1.AgentPolicyStatus) error {
+func (r *AgentPolicyReconciler) updateStatus(ctx context.Context, p *leashv1.AgentPolicy, original *leashv1.AgentPolicyStatus) error {
 	if equality.Semantic.DeepEqual(*original, p.Status) {
 		return nil
 	}
@@ -269,7 +269,7 @@ func (r *AgentPolicyReconciler) updateStatus(ctx context.Context, p *leashv1alph
 // that edits to, or deletion of, a generated policy are reverted.
 func (r *AgentPolicyReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	return ctrl.NewControllerManagedBy(mgr).
-		For(&leashv1alpha1.AgentPolicy{}, builder.WithPredicates(predicate.GenerationChangedPredicate{})).
+		For(&leashv1.AgentPolicy{}, builder.WithPredicates(predicate.GenerationChangedPredicate{})).
 		Owns(r.Backend.NewObject(), builder.WithPredicates(predicate.GenerationChangedPredicate{})).
 		// Other network policies in the namespace may widen the agents' egress.
 		Watches(&networkingv1.NetworkPolicy{}, handler.EnqueueRequestsFromMapFunc(policiesInNamespace(mgr.GetClient())),
@@ -281,7 +281,7 @@ func (r *AgentPolicyReconciler) SetupWithManager(mgr ctrl.Manager) error {
 // toolRuleWarnings compiles each MCP server's tool rules. The gateway denies every
 // tool call to a server whose rules don't compile, so they're reported as rules
 // that can't be enforced (and fail closed), without holding up the network policy.
-func toolRuleWarnings(p *leashv1alpha1.AgentPolicy) []string {
+func toolRuleWarnings(p *leashv1.AgentPolicy) []string {
 	if p.Spec.MCP == nil {
 		return nil
 	}

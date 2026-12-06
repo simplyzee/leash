@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	leashv1alpha1 "github.com/simplyzee/leash/api/v1alpha1"
+	leashv1 "github.com/simplyzee/leash/api/v1"
 	"github.com/simplyzee/leash/internal/audit"
 )
 
@@ -97,8 +97,8 @@ providers:
 	}
 }
 
-func withCostBudget(budget string) func(*leashv1alpha1.AgentPolicy) {
-	return func(p *leashv1alpha1.AgentPolicy) {
+func withCostBudget(budget string) func(*leashv1.AgentPolicy) {
+	return func(p *leashv1.AgentPolicy) {
 		p.Spec.Models.DailyTokenBudget = nil
 		p.Spec.Models.DailyCostBudget = budget
 	}
@@ -161,8 +161,8 @@ func TestUnpricedModelUnderCostBudget(t *testing.T) {
 
 func TestMergeUsageCost(t *testing.T) {
 	limit := int64(1_000_000)
-	stored := leashv1alpha1.TokenUsage{Day: "2026-12-04", CostMicros: 990_000}
-	u := MergeUsage(&stored, leashv1alpha1.TokenUsage{Day: "2026-12-04", CostMicros: 20_000}, Limits{CostMicros: &limit})
+	stored := leashv1.TokenUsage{Day: "2026-12-04", CostMicros: 990_000}
+	u := MergeUsage(&stored, leashv1.TokenUsage{Day: "2026-12-04", CostMicros: 20_000}, Limits{CostMicros: &limit})
 	if u.CostMicros != 1_010_000 || u.Cost != "1.01" || !u.Exhausted {
 		t.Fatalf("%+v", u)
 	}

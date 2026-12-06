@@ -23,7 +23,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 
-	leashv1alpha1 "github.com/simplyzee/leash/api/v1alpha1"
+	leashv1 "github.com/simplyzee/leash/api/v1"
 	"github.com/simplyzee/leash/internal/audit"
 	"github.com/simplyzee/leash/internal/ratelimit"
 )
@@ -39,8 +39,8 @@ func (m *memRateStore) SetRateLimited(_ context.Context, key types.NamespacedNam
 
 func TestModelRequestsPerMinute(t *testing.T) {
 	up := newUpstream(t, "application/json", `{"usage":{"input_tokens":5,"output_tokens":5}}`)
-	h := newHarness(t, testPolicy(func(p *leashv1alpha1.AgentPolicy) {
-		p.Spec.RateLimits = &leashv1alpha1.RateLimits{ModelRequestsPerMinute: ptr(2)}
+	h := newHarness(t, testPolicy(func(p *leashv1.AgentPolicy) {
+		p.Spec.RateLimits = &leashv1.RateLimits{ModelRequestsPerMinute: ptr(2)}
 	}), up.URL, up.URL)
 	h.srv.Limiter = ratelimit.New(nil)
 	store := &memRateStore{}
@@ -78,9 +78,9 @@ func TestModelRequestsPerMinute(t *testing.T) {
 
 func TestModelTokensPerMinute(t *testing.T) {
 	up := newUpstream(t, "application/json", `{"usage":{"input_tokens":80,"output_tokens":40}}`)
-	h := newHarness(t, testPolicy(func(p *leashv1alpha1.AgentPolicy) {
+	h := newHarness(t, testPolicy(func(p *leashv1.AgentPolicy) {
 		p.Spec.Models.DailyTokenBudget = nil
-		p.Spec.RateLimits = &leashv1alpha1.RateLimits{ModelTokensPerMinute: ptr(100)}
+		p.Spec.RateLimits = &leashv1.RateLimits{ModelTokensPerMinute: ptr(100)}
 	}), up.URL, up.URL)
 	h.srv.Limiter = ratelimit.New(nil)
 
@@ -96,8 +96,8 @@ func TestModelTokensPerMinute(t *testing.T) {
 
 func TestToolCallsPerMinute(t *testing.T) {
 	up := newUpstream(t, "application/json", `{"jsonrpc":"2.0","id":1,"result":{}}`)
-	h := newHarness(t, testPolicy(func(p *leashv1alpha1.AgentPolicy) {
-		p.Spec.RateLimits = &leashv1alpha1.RateLimits{ToolCallsPerMinute: ptr(1)}
+	h := newHarness(t, testPolicy(func(p *leashv1.AgentPolicy) {
+		p.Spec.RateLimits = &leashv1.RateLimits{ToolCallsPerMinute: ptr(1)}
 	}), up.URL, up.URL)
 	h.srv.Limiter = ratelimit.New(nil)
 
@@ -125,8 +125,8 @@ func TestToolCallsPerMinute(t *testing.T) {
 
 func TestNoRateLimitsWithoutLimiter(t *testing.T) {
 	up := newUpstream(t, "application/json", `{}`)
-	h := newHarness(t, testPolicy(func(p *leashv1alpha1.AgentPolicy) {
-		p.Spec.RateLimits = &leashv1alpha1.RateLimits{ModelRequestsPerMinute: ptr(1)}
+	h := newHarness(t, testPolicy(func(p *leashv1.AgentPolicy) {
+		p.Spec.RateLimits = &leashv1.RateLimits{ModelRequestsPerMinute: ptr(1)}
 	}), up.URL, up.URL)
 	for i := 0; i < 3; i++ {
 		if resp, _ := h.post(t, "/anthropic/v1/messages", `{"model":"claude-sonnet-4-5"}`); resp.StatusCode != http.StatusOK {

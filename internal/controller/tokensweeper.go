@@ -20,7 +20,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/metrics"
 
-	leashv1alpha1 "github.com/simplyzee/leash/api/v1alpha1"
+	leashv1 "github.com/simplyzee/leash/api/v1"
 	"github.com/simplyzee/leash/internal/audit"
 	"github.com/simplyzee/leash/internal/vault"
 )
@@ -145,7 +145,7 @@ func (s *TokenSweeper) Start(ctx context.Context) error {
 }
 
 type jwtIdentity struct {
-	id   *leashv1alpha1.AgentIdentity
+	id   *leashv1.AgentIdentity
 	role string
 }
 
@@ -155,7 +155,7 @@ func (s *TokenSweeper) Sweep(ctx context.Context) error {
 	now := s.now()
 
 	// Identities using JWT auth, by Vault role.
-	var ids leashv1alpha1.AgentIdentityList
+	var ids leashv1.AgentIdentityList
 	if err := s.Client.List(ctx, &ids); err != nil {
 		return err
 	}

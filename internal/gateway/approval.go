@@ -16,7 +16,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	leashv1alpha1 "github.com/simplyzee/leash/api/v1alpha1"
+	leashv1 "github.com/simplyzee/leash/api/v1"
 )
 
 const maxApprovalArguments = 4096
@@ -46,7 +46,7 @@ type Approver interface {
 
 // Notifier tells humans an approval is waiting.
 type Notifier interface {
-	Notify(ctx context.Context, ta *leashv1alpha1.ToolApproval) error
+	Notify(ctx context.Context, ta *leashv1.ToolApproval) error
 }
 
 // KubeApprover records each request as a ToolApproval and waits for someone to set
@@ -88,7 +88,7 @@ func (a *KubeApprover) Approve(ctx context.Context, req ApprovalRequest) (bool, 
 	}
 	expires := metav1.NewTime(time.Now().Add(timeout))
 
-	ta := &leashv1alpha1.ToolApproval{
+	ta := &leashv1.ToolApproval{
 		ObjectMeta: metav1.ObjectMeta{
 			GenerateName: approvalNamePrefix(req.Tool),
 			Namespace:    req.Caller.Pod.Namespace,
@@ -98,7 +98,7 @@ func (a *KubeApprover) Approve(ctx context.Context, req ApprovalRequest) (bool, 
 				labelServer:    req.Server,
 			},
 		},
-		Spec: leashv1alpha1.ToolApprovalSpec{
+		Spec: leashv1.ToolApprovalSpec{
 			Policy:             req.Caller.Policy.Name,
 			Pod:                req.Caller.Pod.Name,
 			PodUID:             string(req.Caller.PodUID),
@@ -127,12 +127,12 @@ func (a *KubeApprover) Approve(ctx context.Context, req ApprovalRequest) (bool, 
 	ticker := time.NewTicker(poll)
 	defer ticker.Stop()
 	for {
-		cur := &leashv1alpha1.ToolApproval{}
+		cur := &leashv1.ToolApproval{}
 		if err := a.Client.Get(waitCtx, key, cur); err == nil {
 			switch cur.Spec.Decision {
-			case leashv1alpha1.DecisionApproved:
+			case leashv1.DecisionApproved:
 				return true, "", nil
-			case leashv1alpha1.DecisionDenied:
+			case leashv1.DecisionDenied:
 				reason := fmt.Sprintf("tool call denied by a human (ToolApproval %s)", key.Name)
 				if cur.Spec.Reason != "" {
 					reason += ": " + cur.Spec.Reason

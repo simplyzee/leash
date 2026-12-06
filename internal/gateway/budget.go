@@ -15,7 +15,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	leashv1alpha1 "github.com/simplyzee/leash/api/v1alpha1"
+	leashv1 "github.com/simplyzee/leash/api/v1"
 	"github.com/simplyzee/leash/internal/money"
 )
 
@@ -24,7 +24,7 @@ type UsageStore interface {
 	// Add adds delta (counts for delta.Day) to the stored usage and returns
 	// what is stored afterwards. A stored day older than delta.Day is replaced;
 	// a newer one is left alone. limits set Exhausted.
-	Add(ctx context.Context, policy types.NamespacedName, delta leashv1alpha1.TokenUsage, limits Limits) (leashv1alpha1.TokenUsage, error)
+	Add(ctx context.Context, policy types.NamespacedName, delta leashv1.TokenUsage, limits Limits) (leashv1.TokenUsage, error)
 }
 
 // Limits are a policy's daily budgets; nil means none.
@@ -35,7 +35,7 @@ type Limits struct {
 
 // limitsOf reads a policy's budgets. A cost budget that doesn't parse (the
 // CRD's validation stops that) counts as none.
-func limitsOf(p *leashv1alpha1.AgentPolicy) Limits {
+func limitsOf(p *leashv1.AgentPolicy) Limits {
 	var l Limits
 	if m := p.Spec.Models; m != nil {
 		l.Tokens = m.DailyTokenBudget
@@ -48,16 +48,16 @@ func limitsOf(p *leashv1alpha1.AgentPolicy) Limits {
 	return l
 }
 
-func (l Limits) tokensSpent(u leashv1alpha1.TokenUsage) bool {
+func (l Limits) tokensSpent(u leashv1.TokenUsage) bool {
 	return l.Tokens != nil && u.TotalTokens >= *l.Tokens
 }
 
-func (l Limits) costSpent(u leashv1alpha1.TokenUsage) bool {
+func (l Limits) costSpent(u leashv1.TokenUsage) bool {
 	return l.CostMicros != nil && u.CostMicros >= *l.CostMicros
 }
 
 // finish fills in the fields worked out from the counts.
-func (l Limits) finish(u *leashv1alpha1.TokenUsage) {
+func (l Limits) finish(u *leashv1.TokenUsage) {
 	u.TotalTokens = money.Sum(u.InputTokens, u.OutputTokens)
 	u.Cost = ""
 	if u.CostMicros > 0 {
@@ -68,7 +68,7 @@ func (l Limits) finish(u *leashv1alpha1.TokenUsage) {
 
 // BudgetState is a policy's usage today against its limits.
 type BudgetState struct {
-	Usage  leashv1alpha1.TokenUsage
+	Usage  leashv1.TokenUsage
 	Limits Limits
 }
 
@@ -94,10 +94,10 @@ type Budget struct {
 
 type budgetEntry struct {
 	// pending is what this replica has counted and not yet written.
-	pending leashv1alpha1.TokenUsage
+	pending leashv1.TokenUsage
 	// shared is the latest stored total this replica knows of, from the
 	// policy it was handed or from its own last write, whichever is higher.
-	shared leashv1alpha1.TokenUsage
+	shared leashv1.TokenUsage
 	limits Limits
 	// reset asks the next flush to write today's (possibly zero) usage over
 	// an earlier day's.
@@ -112,7 +112,7 @@ func NewBudget(store UsageStore) *Budget {
 func utcDay(t time.Time) string { return t.UTC().Format("2006-01-02") }
 
 // newer reports whether a is a later state of the same day's count than b.
-func newer(a, b leashv1alpha1.TokenUsage) bool {
+func newer(a, b leashv1.TokenUsage) bool {
 	if a.Day != b.Day {
 		return a.Day > b.Day
 	}
@@ -124,7 +124,7 @@ func newer(a, b leashv1alpha1.TokenUsage) bool {
 
 // entry returns p's entry, brought up to date with p's status and the current
 // UTC day. Callers hold b.mu.
-func (b *Budget) entry(p *leashv1alpha1.AgentPolicy) *budgetEntry {
+func (b *Budget) entry(p *leashv1.AgentPolicy) *budgetEntry {
 	key := types.NamespacedName{Namespace: p.Namespace, Name: p.Name}
 	today := utcDay(b.now())
 	e := b.entries[key]
@@ -139,16 +139,16 @@ func (b *Budget) entry(p *leashv1alpha1.AgentPolicy) *budgetEntry {
 		if e.shared.Day != "" {
 			e.reset = true // clear an earlier day's numbers from status
 		}
-		e.shared = leashv1alpha1.TokenUsage{Day: today}
+		e.shared = leashv1.TokenUsage{Day: today}
 	}
 	if e.pending.Day != today {
-		e.pending = leashv1alpha1.TokenUsage{Day: today} // the budget for that day is gone
+		e.pending = leashv1.TokenUsage{Day: today} // the budget for that day is gone
 	}
 	e.limits = limitsOf(p)
 	return e
 }
 
-func (e *budgetEntry) total() leashv1alpha1.TokenUsage {
+func (e *budgetEntry) total() leashv1.TokenUsage {
 	u := e.shared
 	u.InputTokens = money.Sum(u.InputTokens, e.pending.InputTokens)
 	u.OutputTokens = money.Sum(u.OutputTokens, e.pending.OutputTokens)
@@ -159,7 +159,7 @@ func (e *budgetEntry) total() leashv1alpha1.TokenUsage {
 
 // Check returns p's usage today and its limits. Usage.Exhausted is true once
 // either budget is used up.
-func (b *Budget) Check(p *leashv1alpha1.AgentPolicy) BudgetState {
+func (b *Budget) Check(p *leashv1.AgentPolicy) BudgetState {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	e := b.entry(p)
@@ -168,7 +168,7 @@ func (b *Budget) Check(p *leashv1alpha1.AgentPolicy) BudgetState {
 
 // Add records what one call used: tokens, and its cost in micro-dollars when
 // the model has a price.
-func (b *Budget) Add(p *leashv1alpha1.AgentPolicy, input, output, costMicros int64) {
+func (b *Budget) Add(p *leashv1.AgentPolicy, input, output, costMicros int64) {
 	if input == 0 && output == 0 && costMicros == 0 {
 		return
 	}
@@ -182,12 +182,12 @@ func (b *Budget) Add(p *leashv1alpha1.AgentPolicy, input, output, costMicros int
 }
 
 // Usage returns today's usage for a policy as this replica sees it.
-func (b *Budget) Usage(key types.NamespacedName) (leashv1alpha1.TokenUsage, bool) {
+func (b *Budget) Usage(key types.NamespacedName) (leashv1.TokenUsage, bool) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	e, ok := b.entries[key]
 	if !ok {
-		return leashv1alpha1.TokenUsage{}, false
+		return leashv1.TokenUsage{}, false
 	}
 	return e.total(), true
 }
@@ -196,7 +196,7 @@ func (b *Budget) Usage(key types.NamespacedName) (leashv1alpha1.TokenUsage, bool
 func (b *Budget) Flush(ctx context.Context) error {
 	type job struct {
 		key    types.NamespacedName
-		delta  leashv1alpha1.TokenUsage
+		delta  leashv1.TokenUsage
 		limits Limits
 	}
 	b.mu.Lock()
@@ -204,7 +204,7 @@ func (b *Budget) Flush(ctx context.Context) error {
 	for k, e := range b.entries {
 		if e.pending.TotalTokens > 0 || e.pending.CostMicros > 0 || e.reset {
 			jobs = append(jobs, job{k, e.pending, e.limits})
-			e.pending = leashv1alpha1.TokenUsage{Day: e.pending.Day}
+			e.pending = leashv1.TokenUsage{Day: e.pending.Day}
 			e.reset = false
 		}
 	}
@@ -271,14 +271,14 @@ type StatusStore struct {
 // maxConflictRetries bounds retries when another writer updated the policy first.
 const maxConflictRetries = 10
 
-func (s *StatusStore) Add(ctx context.Context, key types.NamespacedName, delta leashv1alpha1.TokenUsage, limits Limits) (leashv1alpha1.TokenUsage, error) {
+func (s *StatusStore) Add(ctx context.Context, key types.NamespacedName, delta leashv1.TokenUsage, limits Limits) (leashv1.TokenUsage, error) {
 	reader := s.Reader
 	if reader == nil {
 		reader = s.Client
 	}
 	var err error
 	for i := 0; i < maxConflictRetries; i++ {
-		p := &leashv1alpha1.AgentPolicy{}
+		p := &leashv1.AgentPolicy{}
 		if err = reader.Get(ctx, key, p); err != nil {
 			return delta, client.IgnoreNotFound(err)
 		}
@@ -320,11 +320,11 @@ func (s *StatusStore) Add(ctx context.Context, key types.NamespacedName, delta l
 }
 
 // MergeUsage adds delta to stored, by the rules of UsageStore.Add.
-func MergeUsage(stored *leashv1alpha1.TokenUsage, delta leashv1alpha1.TokenUsage, limits Limits) leashv1alpha1.TokenUsage {
-	var u leashv1alpha1.TokenUsage
+func MergeUsage(stored *leashv1.TokenUsage, delta leashv1.TokenUsage, limits Limits) leashv1.TokenUsage {
+	var u leashv1.TokenUsage
 	switch {
 	case stored == nil || stored.Day < delta.Day:
-		u = leashv1alpha1.TokenUsage{Day: delta.Day}
+		u = leashv1.TokenUsage{Day: delta.Day}
 	case stored.Day > delta.Day:
 		return *stored
 	default:

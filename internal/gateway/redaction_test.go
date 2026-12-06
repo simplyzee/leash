@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	leashv1alpha1 "github.com/simplyzee/leash/api/v1alpha1"
+	leashv1 "github.com/simplyzee/leash/api/v1"
 	"github.com/simplyzee/leash/internal/audit"
 )
 
@@ -61,8 +61,8 @@ func TestRedactsEventStreams(t *testing.T) {
 
 func TestRedactionBlock(t *testing.T) {
 	up := newUpstream(t, "application/json", toolResultJSON(fakeToken))
-	h := newHarness(t, testPolicy(func(p *leashv1alpha1.AgentPolicy) {
-		p.Spec.MCP.Redaction = &leashv1alpha1.Redaction{Action: leashv1alpha1.RedactBlock}
+	h := newHarness(t, testPolicy(func(p *leashv1.AgentPolicy) {
+		p.Spec.MCP.Redaction = &leashv1.Redaction{Action: leashv1.RedactBlock}
 	}), up.URL, up.URL)
 
 	_, body := h.post(t, "/mcp/github", callBody)
@@ -77,8 +77,8 @@ func TestRedactionBlock(t *testing.T) {
 func TestRedactionOff(t *testing.T) {
 	off := false
 	up := newUpstream(t, "application/json", toolResultJSON(fakeToken))
-	h := newHarness(t, testPolicy(func(p *leashv1alpha1.AgentPolicy) {
-		p.Spec.MCP.Redaction = &leashv1alpha1.Redaction{Enabled: &off}
+	h := newHarness(t, testPolicy(func(p *leashv1.AgentPolicy) {
+		p.Spec.MCP.Redaction = &leashv1.Redaction{Enabled: &off}
 	}), up.URL, up.URL)
 
 	if _, body := h.post(t, "/mcp/github", callBody); !strings.Contains(body, fakeToken) {
@@ -88,8 +88,8 @@ func TestRedactionOff(t *testing.T) {
 
 func TestInvalidRedactionWithholdsResults(t *testing.T) {
 	up := newUpstream(t, "application/json", toolResultJSON("fine"))
-	h := newHarness(t, testPolicy(func(p *leashv1alpha1.AgentPolicy) {
-		p.Spec.MCP.Redaction = &leashv1alpha1.Redaction{Patterns: []leashv1alpha1.RedactionPattern{{Name: "bad", Regex: "(unclosed"}}}
+	h := newHarness(t, testPolicy(func(p *leashv1.AgentPolicy) {
+		p.Spec.MCP.Redaction = &leashv1.Redaction{Patterns: []leashv1.RedactionPattern{{Name: "bad", Regex: "(unclosed"}}}
 	}), up.URL, up.URL)
 
 	_, body := h.post(t, "/mcp/github", callBody)

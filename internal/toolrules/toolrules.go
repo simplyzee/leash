@@ -16,7 +16,7 @@ import (
 	"github.com/google/cel-go/cel"
 	"github.com/google/cel-go/ext"
 
-	leashv1alpha1 "github.com/simplyzee/leash/api/v1alpha1"
+	leashv1 "github.com/simplyzee/leash/api/v1"
 )
 
 const (
@@ -43,12 +43,12 @@ var env = func() *cel.Env {
 
 // Rule is a compiled tool rule.
 type Rule struct {
-	leashv1alpha1.ToolRule
+	leashv1.ToolRule
 	prg cel.Program
 }
 
 // Compile compiles one server's rules. The error names every rule that failed.
-func Compile(rules []leashv1alpha1.ToolRule) ([]Rule, error) {
+func Compile(rules []leashv1.ToolRule) ([]Rule, error) {
 	out := make([]Rule, 0, len(rules))
 	var errs []error
 	for _, r := range rules {

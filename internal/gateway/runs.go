@@ -17,7 +17,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	leashv1alpha1 "github.com/simplyzee/leash/api/v1alpha1"
+	leashv1 "github.com/simplyzee/leash/api/v1"
 	"github.com/simplyzee/leash/internal/audit"
 	"github.com/simplyzee/leash/internal/money"
 )
@@ -33,7 +33,7 @@ const (
 type RunStore interface {
 	// Add adds delta's counts to the stored run for its pod (creating it, or
 	// replacing one left by an earlier pod of the same name).
-	Add(ctx context.Context, delta *leashv1alpha1.AgentRun) error
+	Add(ctx context.Context, delta *leashv1.AgentRun) error
 }
 
 // RunRecorder is an audit sink that keeps one AgentRun per agent pod up to
@@ -53,9 +53,9 @@ type runState struct {
 	pod    types.NamespacedName
 	uid    types.UID
 	policy string
-	status leashv1alpha1.AgentRunStatus
-	models map[string]*leashv1alpha1.ModelUsage
-	tools  map[string]*leashv1alpha1.ToolUsage
+	status leashv1.AgentRunStatus
+	models map[string]*leashv1.ModelUsage
+	tools  map[string]*leashv1.ToolUsage
 	dirty  bool
 	seen   time.Time
 }
@@ -84,8 +84,8 @@ func (r *RunRecorder) Record(e audit.Event) {
 		s = &runState{
 			pod:    types.NamespacedName{Namespace: e.Namespace, Name: e.Pod},
 			uid:    uid,
-			models: map[string]*leashv1alpha1.ModelUsage{},
-			tools:  map[string]*leashv1alpha1.ToolUsage{},
+			models: map[string]*leashv1.ModelUsage{},
+			tools:  map[string]*leashv1.ToolUsage{},
 		}
 		r.runs[uid] = s
 	}
@@ -109,14 +109,14 @@ func (r *RunRecorder) Record(e audit.Event) {
 	if refused {
 		st.Denied++
 		target := e.Model
-		kind := "model"
+		kind := leashv1.DenialModel
 		if e.Action == audit.ActionMCPCall || e.Action == audit.ActionMCPAccess {
-			kind, target = "mcp", e.Server
+			kind, target = leashv1.DenialMCP, e.Server
 			if e.Tool != "" {
 				target += "/" + e.Tool
 			}
 		}
-		st.LastDenial = &leashv1alpha1.Denial{Time: t, Kind: kind, Target: target, Reason: e.Reason}
+		st.LastDenial = &leashv1.Denial{Time: t, Kind: kind, Target: target, Reason: e.Reason}
 	}
 
 	switch e.Action {
@@ -163,30 +163,30 @@ func (r *RunRecorder) Record(e audit.Event) {
 	}
 }
 
-func (s *runState) model(name string) *leashv1alpha1.ModelUsage {
+func (s *runState) model(name string) *leashv1.ModelUsage {
 	m := s.models[name]
 	if m == nil {
-		m = &leashv1alpha1.ModelUsage{Name: name}
+		m = &leashv1.ModelUsage{Name: name}
 		s.models[name] = m
 	}
 	return m
 }
 
-func (s *runState) tool(server, name string) *leashv1alpha1.ToolUsage {
+func (s *runState) tool(server, name string) *leashv1.ToolUsage {
 	k := server + "/" + name
 	t := s.tools[k]
 	if t == nil {
-		t = &leashv1alpha1.ToolUsage{Server: server, Name: name}
+		t = &leashv1.ToolUsage{Server: server, Name: name}
 		s.tools[k] = t
 	}
 	return t
 }
 
 // take returns the delta to add, and clears it. Callers hold r.mu.
-func (s *runState) take() *leashv1alpha1.AgentRun {
-	run := &leashv1alpha1.AgentRun{
+func (s *runState) take() *leashv1.AgentRun {
+	run := &leashv1.AgentRun{
 		ObjectMeta: metav1.ObjectMeta{Namespace: s.pod.Namespace, Name: s.pod.Name},
-		Spec:       leashv1alpha1.AgentRunSpec{Policy: s.policy, Pod: s.pod.Name, PodUID: string(s.uid)},
+		Spec:       leashv1.AgentRunSpec{Policy: s.policy, Pod: s.pod.Name, PodUID: string(s.uid)},
 		Status:     s.status,
 	}
 	run.Status.Models, run.Status.Tools = nil, nil
@@ -196,9 +196,9 @@ func (s *runState) take() *leashv1alpha1.AgentRun {
 	for _, t := range s.tools {
 		run.Status.Tools = append(run.Status.Tools, *t)
 	}
-	s.status = leashv1alpha1.AgentRunStatus{}
-	s.models = map[string]*leashv1alpha1.ModelUsage{}
-	s.tools = map[string]*leashv1alpha1.ToolUsage{}
+	s.status = leashv1.AgentRunStatus{}
+	s.models = map[string]*leashv1.ModelUsage{}
+	s.tools = map[string]*leashv1.ToolUsage{}
 	s.dirty = false
 	return run
 }
@@ -206,7 +206,7 @@ func (s *runState) take() *leashv1alpha1.AgentRun {
 // MergeRunStatus adds delta to stored: counts add up, startedAt is the
 // earliest, lastActivity and lastDenial the latest, and the model and tool
 // lists are merged, sorted and capped. Phase and endedAt are stored's.
-func MergeRunStatus(stored, delta leashv1alpha1.AgentRunStatus) leashv1alpha1.AgentRunStatus {
+func MergeRunStatus(stored, delta leashv1.AgentRunStatus) leashv1.AgentRunStatus {
 	out := *stored.DeepCopy()
 	if d := delta.StartedAt; d != nil && (out.StartedAt == nil || d.Before(out.StartedAt)) {
 		out.StartedAt = d.DeepCopy()
@@ -239,12 +239,12 @@ func MergeRunStatus(stored, delta leashv1alpha1.AgentRunStatus) leashv1alpha1.Ag
 	out.Approvals.Approved += delta.Approvals.Approved
 	out.Approvals.Denied += delta.Approvals.Denied
 
-	models := map[string]*leashv1alpha1.ModelUsage{}
-	for _, list := range [][]leashv1alpha1.ModelUsage{stored.Models, delta.Models} {
+	models := map[string]*leashv1.ModelUsage{}
+	for _, list := range [][]leashv1.ModelUsage{stored.Models, delta.Models} {
 		for _, m := range list {
 			cur := models[m.Name]
 			if cur == nil {
-				cur = &leashv1alpha1.ModelUsage{Name: m.Name}
+				cur = &leashv1.ModelUsage{Name: m.Name}
 				models[m.Name] = cur
 			}
 			cur.Calls += m.Calls
@@ -268,13 +268,13 @@ func MergeRunStatus(stored, delta leashv1alpha1.AgentRunStatus) leashv1alpha1.Ag
 		out.Models = out.Models[:maxRunModels]
 	}
 
-	tools := map[string]*leashv1alpha1.ToolUsage{}
-	for _, list := range [][]leashv1alpha1.ToolUsage{stored.Tools, delta.Tools} {
+	tools := map[string]*leashv1.ToolUsage{}
+	for _, list := range [][]leashv1.ToolUsage{stored.Tools, delta.Tools} {
 		for _, t := range list {
 			k := t.Server + "/" + t.Name
 			cur := tools[k]
 			if cur == nil {
-				cur = &leashv1alpha1.ToolUsage{Server: t.Server, Name: t.Name}
+				cur = &leashv1.ToolUsage{Server: t.Server, Name: t.Name}
 				tools[k] = cur
 			}
 			cur.Calls += t.Calls
@@ -301,7 +301,7 @@ func MergeRunStatus(stored, delta leashv1alpha1.AgentRunStatus) leashv1alpha1.Ag
 // Flush adds every changed run to the store.
 func (r *RunRecorder) Flush(ctx context.Context) error {
 	r.mu.Lock()
-	var pending []*leashv1alpha1.AgentRun
+	var pending []*leashv1.AgentRun
 	now := r.now()
 	for uid, s := range r.runs {
 		switch {
@@ -324,14 +324,14 @@ func (r *RunRecorder) Flush(ctx context.Context) error {
 }
 
 // restore puts back a delta that could not be written, for the next flush.
-func (r *RunRecorder) restore(delta *leashv1alpha1.AgentRun) {
+func (r *RunRecorder) restore(delta *leashv1.AgentRun) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	uid := types.UID(delta.Spec.PodUID)
 	s := r.runs[uid]
 	if s == nil {
 		s = &runState{pod: types.NamespacedName{Namespace: delta.Namespace, Name: delta.Name}, uid: uid,
-			policy: delta.Spec.Policy, models: map[string]*leashv1alpha1.ModelUsage{}, tools: map[string]*leashv1alpha1.ToolUsage{}, seen: r.now()}
+			policy: delta.Spec.Policy, models: map[string]*leashv1.ModelUsage{}, tools: map[string]*leashv1.ToolUsage{}, seen: r.now()}
 		r.runs[uid] = s
 	}
 	merged := MergeRunStatus(delta.Status, s.take().Status)
@@ -377,7 +377,7 @@ type KubeRunStore struct {
 	Reader client.Reader
 }
 
-func (k *KubeRunStore) Add(ctx context.Context, delta *leashv1alpha1.AgentRun) error {
+func (k *KubeRunStore) Add(ctx context.Context, delta *leashv1.AgentRun) error {
 	reader := k.Reader
 	if reader == nil {
 		reader = k.Client
@@ -385,7 +385,7 @@ func (k *KubeRunStore) Add(ctx context.Context, delta *leashv1alpha1.AgentRun) e
 	key := client.ObjectKeyFromObject(delta)
 	var err error
 	for i := 0; i < maxConflictRetries; i++ {
-		run := &leashv1alpha1.AgentRun{}
+		run := &leashv1.AgentRun{}
 		err = reader.Get(ctx, key, run)
 		switch {
 		case apierrors.IsNotFound(err):
@@ -406,7 +406,7 @@ func (k *KubeRunStore) Add(ctx context.Context, delta *leashv1alpha1.AgentRun) e
 
 		st := MergeRunStatus(run.Status, delta.Status)
 		if st.Phase == "" {
-			st.Phase = leashv1alpha1.RunRunning
+			st.Phase = leashv1.RunRunning
 		}
 		// The operator owns phase and endedAt; they are only set here to mark a
 		// new run Running.
@@ -434,7 +434,7 @@ func (k *KubeRunStore) Add(ctx context.Context, delta *leashv1alpha1.AgentRun) e
 			status["lastTraceID"] = st.LastTraceID
 		}
 		if run.Status.Phase == "" {
-			status["phase"] = leashv1alpha1.RunRunning
+			status["phase"] = leashv1.RunRunning
 		}
 		var patch []byte
 		patch, err = json.Marshal(map[string]interface{}{
@@ -459,8 +459,8 @@ func (k *KubeRunStore) Add(ctx context.Context, delta *leashv1alpha1.AgentRun) e
 	return err
 }
 
-func (k *KubeRunStore) create(ctx context.Context, delta *leashv1alpha1.AgentRun) error {
-	return k.Client.Create(ctx, &leashv1alpha1.AgentRun{
+func (k *KubeRunStore) create(ctx context.Context, delta *leashv1.AgentRun) error {
+	return k.Client.Create(ctx, &leashv1.AgentRun{
 		ObjectMeta: metav1.ObjectMeta{
 			Namespace: delta.Namespace,
 			Name:      delta.Name,

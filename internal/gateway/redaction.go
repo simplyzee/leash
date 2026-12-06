@@ -15,7 +15,7 @@ import (
 	"strings"
 	"sync"
 
-	leashv1alpha1 "github.com/simplyzee/leash/api/v1alpha1"
+	leashv1 "github.com/simplyzee/leash/api/v1"
 	"github.com/simplyzee/leash/internal/audit"
 	"github.com/simplyzee/leash/internal/redact"
 )
@@ -34,8 +34,8 @@ type redactorEntry struct {
 var redactors = &redactorCache{m: map[string]redactorEntry{}}
 
 // redactorFor returns the policy's redactor: nil when redaction is off.
-func redactorFor(p *leashv1alpha1.AgentPolicy) (*redact.Redactor, error) {
-	var spec *leashv1alpha1.Redaction
+func redactorFor(p *leashv1.AgentPolicy) (*redact.Redactor, error) {
+	var spec *leashv1.Redaction
 	if p.Spec.MCP != nil {
 		spec = p.Spec.MCP.Redaction
 	}

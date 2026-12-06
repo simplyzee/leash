@@ -11,12 +11,12 @@ import (
 	"strings"
 	"testing"
 
-	leashv1alpha1 "github.com/simplyzee/leash/api/v1alpha1"
+	leashv1 "github.com/simplyzee/leash/api/v1"
 )
 
 func fuzzRedactor(t *testing.T) *Redactor {
 	t.Helper()
-	return mustNew(t, &leashv1alpha1.Redaction{Detectors: []string{Default, "password-assignment"}})
+	return mustNew(t, &leashv1.Redaction{Detectors: []string{Default, "password-assignment"}})
 }
 
 func seedSecrets(f *testing.F) {

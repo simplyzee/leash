@@ -15,7 +15,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	leashv1alpha1 "github.com/simplyzee/leash/api/v1alpha1"
+	leashv1 "github.com/simplyzee/leash/api/v1"
 	"github.com/simplyzee/leash/internal/ratelimit"
 )
 
@@ -48,13 +48,13 @@ func (r *rateLimited) reason() string {
 	return fmt.Sprintf("rate limit of %d %s a minute reached; retry in %ds", r.max, limitNouns[r.limit], r.retrySeconds())
 }
 
-func rateKey(p *leashv1alpha1.AgentPolicy, limit string) ratelimit.Key {
+func rateKey(p *leashv1.AgentPolicy, limit string) ratelimit.Key {
 	return ratelimit.Key{Policy: p.Namespace + "/" + p.Name, Limit: limit}
 }
 
 // limitModelCall checks a model call against the policy's token and request
 // limits, counting the request if it's let through. nil means go ahead.
-func (s *Server) limitModelCall(p *leashv1alpha1.AgentPolicy) *rateLimited {
+func (s *Server) limitModelCall(p *leashv1.AgentPolicy) *rateLimited {
 	rl := p.Spec.RateLimits
 	if s.Limiter == nil || rl == nil {
 		return nil
@@ -73,7 +73,7 @@ func (s *Server) limitModelCall(p *leashv1alpha1.AgentPolicy) *rateLimited {
 }
 
 // countModelTokens adds a finished call's tokens to the per-minute token limit.
-func (s *Server) countModelTokens(p *leashv1alpha1.AgentPolicy, u Usage) {
+func (s *Server) countModelTokens(p *leashv1.AgentPolicy, u Usage) {
 	if s.Limiter == nil || p.Spec.RateLimits == nil || p.Spec.RateLimits.ModelTokensPerMinute == nil {
 		return
 	}
@@ -82,7 +82,7 @@ func (s *Server) countModelTokens(p *leashv1alpha1.AgentPolicy, u Usage) {
 
 // limitToolCall checks one tools/call against the policy's tool call limit,
 // counting it if it's let through. nil means go ahead.
-func (s *Server) limitToolCall(p *leashv1alpha1.AgentPolicy) *rateLimited {
+func (s *Server) limitToolCall(p *leashv1.AgentPolicy) *rateLimited {
 	rl := p.Spec.RateLimits
 	if s.Limiter == nil || rl == nil || rl.ToolCallsPerMinute == nil {
 		return nil
@@ -94,7 +94,7 @@ func (s *Server) limitToolCall(p *leashv1alpha1.AgentPolicy) *rateLimited {
 	return nil
 }
 
-func (s *Server) noteRateLimited(p *leashv1alpha1.AgentPolicy, limit string) {
+func (s *Server) noteRateLimited(p *leashv1.AgentPolicy, limit string) {
 	if s.RateLimited != nil {
 		s.RateLimited.Note(types.NamespacedName{Namespace: p.Namespace, Name: p.Name}, limit, s.clock())
 	}
@@ -188,7 +188,7 @@ func (s *StatusStore) SetRateLimited(ctx context.Context, key types.NamespacedNa
 	if err != nil {
 		return err
 	}
-	p := &leashv1alpha1.AgentPolicy{}
+	p := &leashv1.AgentPolicy{}
 	p.Namespace, p.Name = key.Namespace, key.Name
 	return client.IgnoreNotFound(s.Client.Status().Patch(ctx, p, client.RawPatch(types.MergePatchType, patch)))
 }

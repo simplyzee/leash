@@ -15,7 +15,7 @@ import (
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	leashv1alpha1 "github.com/simplyzee/leash/api/v1alpha1"
+	leashv1 "github.com/simplyzee/leash/api/v1"
 )
 
 func agentPod(name, sa string, labels map[string]string) *corev1.Pod {
@@ -61,7 +61,7 @@ func TestEgressWidenedByOtherNetworkPolicies(t *testing.T) {
 		egressNP("everything", nil, true),                                   // empty selector: every pod
 	)
 	reconcileOnce(t, r, policy)
-	cond := condition(t, getPolicy(t, c, policy).Status.Conditions, leashv1alpha1.ConditionEgressWidened)
+	cond := condition(t, getPolicy(t, c, policy).Status.Conditions, leashv1.ConditionEgressWidened)
 	if cond.Status != metav1.ConditionTrue || !strings.Contains(cond.Message, "NetworkPolicy/allow-all-egress, NetworkPolicy/everything also allow egress") ||
 		!strings.Contains(cond.Message, "even while frozen") {
 		t.Fatalf("condition = %+v", cond)
@@ -80,7 +80,7 @@ func TestEgressNotWidened(t *testing.T) {
 	r, c := newTestReconciler(t, &KubernetesBackend{}, policy, egressNP("web-egress", map[string]string{"app": "web"}, true))
 	reconcileOnce(t, r, policy)
 	// No agent pods running: the policy's matchLabels stand in for them.
-	if cond := condition(t, getPolicy(t, c, policy).Status.Conditions, leashv1alpha1.ConditionEgressWidened); cond.Status != metav1.ConditionFalse {
+	if cond := condition(t, getPolicy(t, c, policy).Status.Conditions, leashv1.ConditionEgressWidened); cond.Status != metav1.ConditionFalse {
 		t.Fatalf("condition = %+v", cond)
 	}
 }
@@ -97,7 +97,7 @@ func TestCiliumPoliciesWiden(t *testing.T) {
 	}}
 	r, c := newTestReconciler(t, &CiliumBackend{ClusterDomain: "cluster.local"}, policy, cnp, agentPod("claude-0", "claude-agent", agentLabels))
 	reconcileOnce(t, r, policy)
-	cond := condition(t, getPolicy(t, c, policy).Status.Conditions, leashv1alpha1.ConditionEgressWidened)
+	cond := condition(t, getPolicy(t, c, policy).Status.Conditions, leashv1.ConditionEgressWidened)
 	if cond.Status != metav1.ConditionTrue || !strings.Contains(cond.Message, "CiliumNetworkPolicy/allow-world") ||
 		!strings.Contains(cond.Message, "kill switch still blocks everything") {
 		t.Fatalf("condition = %+v", cond)
@@ -115,15 +115,15 @@ func TestIdentityPodChecks(t *testing.T) {
 	r, c := newIdentityReconciler(t, v, objs...)
 	reconcileIdentity(t, r, id)
 	got := getIdentity(t, c, id)
-	ug := condition(t, got.Status.Conditions, leashv1alpha1.ConditionUnguardedPods)
+	ug := condition(t, got.Status.Conditions, leashv1.ConditionUnguardedPods)
 	if ug.Status != metav1.ConditionTrue || !strings.Contains(ug.Message, "Pod scraper run as ServiceAccount claude-agent") {
 		t.Fatalf("UnguardedPods = %+v", ug)
 	}
-	wo := condition(t, got.Status.Conditions, leashv1alpha1.ConditionPodsWithoutIdentity)
+	wo := condition(t, got.Status.Conditions, leashv1.ConditionPodsWithoutIdentity)
 	if wo.Status != metav1.ConditionTrue || !strings.Contains(wo.Message, "claude-1 (default)") {
 		t.Fatalf("PodsWithoutIdentity = %+v", wo)
 	}
-	if got.Status.Phase != leashv1alpha1.PhaseActive {
+	if got.Status.Phase != leashv1.PhaseActive {
 		t.Fatal("warnings must not change the phase")
 	}
 }
@@ -133,7 +133,7 @@ func TestIdentityPodChecksClean(t *testing.T) {
 	r, c := newIdentityReconciler(t, newFakeVault(), id, newPolicy(nil), agentPod("claude-0", "claude-agent", agentLabels))
 	reconcileIdentity(t, r, id)
 	got := getIdentity(t, c, id)
-	for _, typ := range []string{leashv1alpha1.ConditionUnguardedPods, leashv1alpha1.ConditionPodsWithoutIdentity} {
+	for _, typ := range []string{leashv1.ConditionUnguardedPods, leashv1.ConditionPodsWithoutIdentity} {
 		if cond := condition(t, got.Status.Conditions, typ); cond.Status != metav1.ConditionFalse {
 			t.Fatalf("%s = %+v", typ, cond)
 		}

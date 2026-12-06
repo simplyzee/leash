@@ -14,7 +14,7 @@ import (
 	"k8s.io/client-go/discovery"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	leashv1alpha1 "github.com/simplyzee/leash/api/v1alpha1"
+	leashv1 "github.com/simplyzee/leash/api/v1"
 )
 
 // What "auto" looks at when the CiliumNetworkPolicy API is served.
@@ -45,14 +45,14 @@ type BackendChoice struct {
 // r should read straight from the API server, not from a cache.
 func DetectBackend(ctx context.Context, dc discovery.DiscoveryInterface, r client.Reader, mode string) (BackendChoice, error) {
 	switch mode {
-	case leashv1alpha1.BackendCilium, leashv1alpha1.BackendKubernetes:
+	case string(leashv1.BackendCilium), string(leashv1.BackendKubernetes):
 		return BackendChoice{Name: mode, Reason: "set by --network-backend"}, nil
 	case backendModeAuto, "":
 	default:
 		return BackendChoice{}, fmt.Errorf("unknown --network-backend %q: want auto, cilium or kubernetes", mode)
 	}
 	kube := func(reason string) (BackendChoice, error) {
-		return BackendChoice{Name: leashv1alpha1.BackendKubernetes, Reason: reason}, nil
+		return BackendChoice{Name: string(leashv1.BackendKubernetes), Reason: reason}, nil
 	}
 
 	served, err := ciliumPolicyAPIServed(dc)
@@ -92,7 +92,7 @@ func DetectBackend(ctx context.Context, dc discovery.DiscoveryInterface, r clien
 		return BackendChoice{}, probeError("Cilium's configuration", err)
 	}
 
-	return BackendChoice{Name: leashv1alpha1.BackendCilium, Reason: "the CiliumNetworkPolicy API is served"}, nil
+	return BackendChoice{Name: string(leashv1.BackendCilium), Reason: "the CiliumNetworkPolicy API is served"}, nil
 }
 
 func ciliumPolicyAPIServed(dc discovery.DiscoveryInterface) (bool, error) {

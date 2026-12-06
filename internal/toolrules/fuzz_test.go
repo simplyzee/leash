@@ -8,14 +8,14 @@ import (
 	"encoding/json"
 	"testing"
 
-	leashv1alpha1 "github.com/simplyzee/leash/api/v1alpha1"
+	leashv1 "github.com/simplyzee/leash/api/v1"
 )
 
 // Whatever arguments an agent sends, matching never panics, gives the same
 // answer twice, and an argument that can't be read is an error (so the call is
 // denied), not a silent non-match.
 func FuzzMatch(f *testing.F) {
-	rules, err := Compile([]leashv1alpha1.ToolRule{
+	rules, err := Compile([]leashv1.ToolRule{
 		{Name: "prod", Tools: []string{"deploy"}, When: `args.env == "prod"`},
 		{Name: "big", Tools: []string{"*"}, When: `has(args.count) && args.count > 100`},
 		{Name: "path", Tools: []string{"write_*"}, When: `args.path.startsWith("/etc") || args.path.contains("..")`},

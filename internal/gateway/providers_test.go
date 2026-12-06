@@ -11,11 +11,11 @@ import (
 	"testing"
 	"time"
 
-	leashv1alpha1 "github.com/simplyzee/leash/api/v1alpha1"
+	leashv1 "github.com/simplyzee/leash/api/v1"
 )
 
-func providerPolicy() *leashv1alpha1.AgentPolicy {
-	return testPolicy(func(p *leashv1alpha1.AgentPolicy) {
+func providerPolicy() *leashv1.AgentPolicy {
+	return testPolicy(func(p *leashv1.AgentPolicy) {
 		p.Spec.Models.Allow = []string{"gemini-2.5-flash", "*anthropic.claude-sonnet-*", "gpt-4o"}
 		budget := int64(1_000_000)
 		p.Spec.Models.DailyTokenBudget = &budget

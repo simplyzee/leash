@@ -22,7 +22,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	leashv1alpha1 "github.com/simplyzee/leash/api/v1alpha1"
+	leashv1 "github.com/simplyzee/leash/api/v1"
 )
 
 // overlapRecheck is how often policies and identities re-check things that
@@ -41,7 +41,7 @@ const (
 
 // agentLabelSets returns the label sets to test other selectors against: the
 // running agent pods', or, with none running, the policy's matchLabels.
-func agentLabelSets(ctx context.Context, c client.Reader, p *leashv1alpha1.AgentPolicy) ([]labels.Set, error) {
+func agentLabelSets(ctx context.Context, c client.Reader, p *leashv1.AgentPolicy) ([]labels.Set, error) {
 	sel, err := metav1.LabelSelectorAsSelector(&p.Spec.AgentSelector)
 	if err != nil {
 		return nil, err
@@ -121,7 +121,7 @@ func ciliumEndpointSelector(raw map[string]interface{}) (labels.Selector, error)
 
 // wideningPolicies lists other network policies that allow egress from the
 // policy's agents.
-func (r *AgentPolicyReconciler) wideningPolicies(ctx context.Context, p *leashv1alpha1.AgentPolicy) ([]string, error) {
+func (r *AgentPolicyReconciler) wideningPolicies(ctx context.Context, p *leashv1.AgentPolicy) ([]string, error) {
 	sets, err := agentLabelSets(ctx, r.Client, p)
 	if err != nil || len(sets) == 0 {
 		return nil, err
@@ -143,7 +143,7 @@ func (r *AgentPolicyReconciler) wideningPolicies(ctx context.Context, p *leashv1
 		}
 	}
 
-	if r.Backend != nil && r.Backend.Name() == leashv1alpha1.BackendCilium {
+	if r.Backend != nil && r.Backend.Name() == string(leashv1.BackendCilium) {
 		cnps := &unstructured.UnstructuredList{}
 		cnps.SetGroupVersionKind(CiliumNetworkPolicyGVK.GroupVersion().WithKind("CiliumNetworkPolicyList"))
 		if err := r.List(ctx, cnps, client.InNamespace(p.Namespace)); err != nil && !meta.IsNoMatchError(err) {
@@ -173,14 +173,14 @@ func (r *AgentPolicyReconciler) wideningPolicies(ctx context.Context, p *leashv1
 }
 
 // setWidened records whether other policies widen the agents' egress.
-func (r *AgentPolicyReconciler) setWidened(ctx context.Context, p *leashv1alpha1.AgentPolicy, original *leashv1alpha1.AgentPolicyStatus) {
+func (r *AgentPolicyReconciler) setWidened(ctx context.Context, p *leashv1.AgentPolicy, original *leashv1.AgentPolicyStatus) {
 	found, err := r.wideningPolicies(ctx, p)
 	if err != nil {
 		// Best effort: a failed check leaves the previous condition in place.
 		return
 	}
 	cond := metav1.Condition{
-		Type:               leashv1alpha1.ConditionEgressWidened,
+		Type:               leashv1.ConditionEgressWidened,
 		Status:             metav1.ConditionFalse,
 		Reason:             ReasonNoOtherEgress,
 		Message:            "No other network policy allows egress from these agents",
@@ -191,7 +191,7 @@ func (r *AgentPolicyReconciler) setWidened(ctx context.Context, p *leashv1alpha1
 		cond.Reason = ReasonOtherPoliciesAllowEgress
 		cond.Message = fmt.Sprintf("%s also allow egress from these agents, so they can reach more than this policy allows",
 			strings.Join(found, ", "))
-		if r.Backend != nil && r.Backend.Name() == leashv1alpha1.BackendCilium {
+		if r.Backend != nil && r.Backend.Name() == string(leashv1.BackendCilium) {
 			cond.Message += " (the kill switch still blocks everything)"
 		} else {
 			cond.Message += ", even while frozen"
@@ -206,7 +206,7 @@ func (r *AgentPolicyReconciler) setWidened(ctx context.Context, p *leashv1alpha1
 // policiesInNamespace maps an object to every AgentPolicy in its namespace.
 func policiesInNamespace(c client.Client) func(context.Context, client.Object) []reconcile.Request {
 	return func(ctx context.Context, obj client.Object) []reconcile.Request {
-		list := &leashv1alpha1.AgentPolicyList{}
+		list := &leashv1.AgentPolicyList{}
 		if err := c.List(ctx, list, client.InNamespace(obj.GetNamespace())); err != nil {
 			return nil
 		}
@@ -222,13 +222,13 @@ func policiesInNamespace(c client.Client) func(context.Context, client.Object) [
 
 // checkIdentityPods compares the pods running as the identity's ServiceAccount
 // with the pods its AgentPolicy selects.
-func (r *AgentIdentityReconciler) checkIdentityPods(ctx context.Context, id *leashv1alpha1.AgentIdentity, original *leashv1alpha1.AgentIdentityStatus) {
+func (r *AgentIdentityReconciler) checkIdentityPods(ctx context.Context, id *leashv1.AgentIdentity, original *leashv1.AgentIdentityStatus) {
 	if id.Spec.PolicyRef == nil {
-		meta.RemoveStatusCondition(&id.Status.Conditions, leashv1alpha1.ConditionUnguardedPods)
-		meta.RemoveStatusCondition(&id.Status.Conditions, leashv1alpha1.ConditionPodsWithoutIdentity)
+		meta.RemoveStatusCondition(&id.Status.Conditions, leashv1.ConditionUnguardedPods)
+		meta.RemoveStatusCondition(&id.Status.Conditions, leashv1.ConditionPodsWithoutIdentity)
 		return
 	}
-	p := &leashv1alpha1.AgentPolicy{}
+	p := &leashv1.AgentPolicy{}
 	if err := r.Get(ctx, types.NamespacedName{Namespace: id.Namespace, Name: id.Spec.PolicyRef.Name}, p); err != nil {
 		return
 	}
@@ -259,7 +259,7 @@ func (r *AgentIdentityReconciler) checkIdentityPods(ctx context.Context, id *lea
 		}
 	}
 
-	ug := metav1.Condition{Type: leashv1alpha1.ConditionUnguardedPods, Status: metav1.ConditionFalse, Reason: ReasonAllPodsGuarded,
+	ug := metav1.Condition{Type: leashv1.ConditionUnguardedPods, Status: metav1.ConditionFalse, Reason: ReasonAllPodsGuarded,
 		Message: "Every pod running as " + id.Spec.ServiceAccountName + " is selected by AgentPolicy " + p.Name, ObservedGeneration: id.Generation}
 	if len(unguarded) > 0 {
 		ug.Status, ug.Reason = metav1.ConditionTrue, ReasonUnguardedPods
@@ -271,7 +271,7 @@ func (r *AgentIdentityReconciler) checkIdentityPods(ctx context.Context, id *lea
 	}
 	meta.SetStatusCondition(&id.Status.Conditions, ug)
 
-	wo := metav1.Condition{Type: leashv1alpha1.ConditionPodsWithoutIdentity, Status: metav1.ConditionFalse, Reason: ReasonAllAgentsUseIdentity,
+	wo := metav1.Condition{Type: leashv1.ConditionPodsWithoutIdentity, Status: metav1.ConditionFalse, Reason: ReasonAllAgentsUseIdentity,
 		Message: "Every agent pod of AgentPolicy " + p.Name + " runs as " + id.Spec.ServiceAccountName, ObservedGeneration: id.Generation}
 	if len(without) > 0 {
 		wo.Status, wo.Reason = metav1.ConditionTrue, ReasonPodsWithoutIdentity

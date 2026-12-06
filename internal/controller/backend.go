@@ -14,7 +14,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	leashv1alpha1 "github.com/simplyzee/leash/api/v1alpha1"
+	leashv1 "github.com/simplyzee/leash/api/v1"
 )
 
 // Labels set on every generated network policy.
@@ -42,15 +42,15 @@ type Backend interface {
 	// Apply writes the desired policy for p into obj, an object from NewObject.
 	// It returns human-readable warnings for rules the backend cannot enforce;
 	// those rules must be failed closed (left blocked).
-	Apply(p *leashv1alpha1.AgentPolicy, obj client.Object) ([]string, error)
+	Apply(p *leashv1.AgentPolicy, obj client.Object) ([]string, error)
 }
 
 // NewBackend returns the backend with the given name. gw may be nil.
 func NewBackend(name, clusterDomain string, gw *GatewayTarget) (Backend, error) {
 	switch name {
-	case leashv1alpha1.BackendCilium:
+	case string(leashv1.BackendCilium):
 		return &CiliumBackend{ClusterDomain: clusterDomain, Gateway: gw}, nil
-	case leashv1alpha1.BackendKubernetes:
+	case string(leashv1.BackendKubernetes):
 		return &KubernetesBackend{Gateway: gw}, nil
 	default:
 		return nil, fmt.Errorf("unknown network backend %q: want cilium or kubernetes", name)
@@ -58,13 +58,13 @@ func NewBackend(name, clusterDomain string, gw *GatewayTarget) (Backend, error) 
 }
 
 // PolicyObjectName is the name of the network policy generated for p.
-func PolicyObjectName(p *leashv1alpha1.AgentPolicy) string {
+func PolicyObjectName(p *leashv1.AgentPolicy) string {
 	return "leash-" + p.Name
 }
 
 // ValidatePolicy catches specs the CRD schema cannot, and protects against
 // clusters where the CRD validation was skipped or is out of date.
-func ValidatePolicy(p *leashv1alpha1.AgentPolicy) error {
+func ValidatePolicy(p *leashv1.AgentPolicy) error {
 	var errs []error
 	sel := p.Spec.AgentSelector
 	if len(sel.MatchLabels) == 0 && len(sel.MatchExpressions) == 0 {
@@ -139,18 +139,18 @@ type GatewayTarget struct {
 }
 
 // usesGateway reports whether p needs egress to the gateway.
-func usesGateway(p *leashv1alpha1.AgentPolicy) bool {
+func usesGateway(p *leashv1.AgentPolicy) bool {
 	return p.Spec.Models != nil || p.Spec.MCP != nil
 }
 
 // egressEndpoints returns the policy's endpoints plus the gateway, when used.
-func egressEndpoints(p *leashv1alpha1.AgentPolicy, gw *GatewayTarget) []leashv1alpha1.EndpointRule {
+func egressEndpoints(p *leashv1.AgentPolicy, gw *GatewayTarget) []leashv1.EndpointRule {
 	eps := p.Spec.Egress.Endpoints
 	if gw == nil || !usesGateway(p) {
 		return eps
 	}
-	out := append([]leashv1alpha1.EndpointRule(nil), eps...)
-	rule := leashv1alpha1.EndpointRule{
+	out := append([]leashv1.EndpointRule(nil), eps...)
+	rule := leashv1.EndpointRule{
 		Namespace: gw.Namespace,
 		Selector:  metav1.LabelSelector{MatchLabels: copyLabels(gw.Labels)},
 	}
@@ -161,7 +161,7 @@ func egressEndpoints(p *leashv1alpha1.AgentPolicy, gw *GatewayTarget) []leashv1a
 }
 
 // dnsTarget returns the namespace and labels of the cluster DNS pods.
-func dnsTarget(e leashv1alpha1.EgressSpec) (string, map[string]string) {
+func dnsTarget(e leashv1.EgressSpec) (string, map[string]string) {
 	ns, labels := defaultDNSNamespace, defaultDNSLabels
 	if e.DNS != nil {
 		if e.DNS.Namespace != "" {
@@ -175,7 +175,7 @@ func dnsTarget(e leashv1alpha1.EgressSpec) (string, map[string]string) {
 }
 
 // endpointNamespace defaults an endpoint rule's namespace to the policy's.
-func endpointNamespace(p *leashv1alpha1.AgentPolicy, ep leashv1alpha1.EndpointRule) string {
+func endpointNamespace(p *leashv1.AgentPolicy, ep leashv1.EndpointRule) string {
 	if ep.Namespace != "" {
 		return ep.Namespace
 	}

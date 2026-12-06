@@ -16,7 +16,7 @@ import (
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	leashv1alpha1 "github.com/simplyzee/leash/api/v1alpha1"
+	leashv1 "github.com/simplyzee/leash/api/v1"
 )
 
 func owner(kind, name string) []metav1.OwnerReference {
@@ -56,9 +56,9 @@ func replicas(t *testing.T, c client.Client, obj client.Object) (int32, map[stri
 }
 
 func TestFreezeScalesToZeroAndRestores(t *testing.T) {
-	policy := newPolicy(func(p *leashv1alpha1.AgentPolicy) {
+	policy := newPolicy(func(p *leashv1.AgentPolicy) {
 		p.Spec.Frozen = true
-		p.Spec.OnFreeze = &leashv1alpha1.FreezeSpec{ScaleToZero: true}
+		p.Spec.OnFreeze = &leashv1.FreezeSpec{ScaleToZero: true}
 	})
 	r, c := newTestReconciler(t, &KubernetesBackend{}, append(agentWorkloads(), policy)...)
 	sink := &auditSink{}
@@ -84,11 +84,11 @@ func TestFreezeScalesToZeroAndRestores(t *testing.T) {
 		t.Fatal("workloads the policy doesn't select must be left alone")
 	}
 	got := getPolicy(t, c, policy)
-	want := []leashv1alpha1.ScaledWorkload{{Kind: "Deployment", Name: "claude", Replicas: 3}, {Kind: "StatefulSet", Name: "worker", Replicas: 1}}
+	want := []leashv1.ScaledWorkload{{Kind: "Deployment", Name: "claude", Replicas: 3}, {Kind: "StatefulSet", Name: "worker", Replicas: 1}}
 	if len(got.Status.ScaledDown) != 2 || got.Status.ScaledDown[0] != want[0] || got.Status.ScaledDown[1] != want[1] {
 		t.Fatalf("scaledDown = %+v", got.Status.ScaledDown)
 	}
-	if got.Status.Phase != leashv1alpha1.PhaseFrozen {
+	if got.Status.Phase != leashv1.PhaseFrozen {
 		t.Fatalf("phase %s", got.Status.Phase)
 	}
 
@@ -118,7 +118,7 @@ func TestFreezeScalesToZeroAndRestores(t *testing.T) {
 	if n, _ := replicas(t, c, sts); n != 1 {
 		t.Fatalf("restored statefulset: %d", n)
 	}
-	if got := getPolicy(t, c, policy); len(got.Status.ScaledDown) != 0 || got.Status.Phase != leashv1alpha1.PhaseEnforced {
+	if got := getPolicy(t, c, policy); len(got.Status.ScaledDown) != 0 || got.Status.Phase != leashv1.PhaseEnforced {
 		t.Fatalf("after unfreeze: %+v", got.Status)
 	}
 	var actions []string
@@ -131,7 +131,7 @@ func TestFreezeScalesToZeroAndRestores(t *testing.T) {
 }
 
 func TestFreezeWithoutScaleToZeroLeavesWorkloads(t *testing.T) {
-	policy := newPolicy(func(p *leashv1alpha1.AgentPolicy) { p.Spec.Frozen = true })
+	policy := newPolicy(func(p *leashv1.AgentPolicy) { p.Spec.Frozen = true })
 	r, c := newTestReconciler(t, &KubernetesBackend{}, append(agentWorkloads(), policy)...)
 	res, err := r.Reconcile(context.Background(), reqFor(policy))
 	if err != nil {
@@ -146,8 +146,8 @@ func TestFreezeWithoutScaleToZeroLeavesWorkloads(t *testing.T) {
 }
 
 func TestRestoreKeepsAManualScaleUp(t *testing.T) {
-	policy := newPolicy(func(p *leashv1alpha1.AgentPolicy) {
-		p.Status.ScaledDown = []leashv1alpha1.ScaledWorkload{{Kind: "Deployment", Name: "claude", Replicas: 3}, {Kind: "Deployment", Name: "gone", Replicas: 1}}
+	policy := newPolicy(func(p *leashv1.AgentPolicy) {
+		p.Status.ScaledDown = []leashv1.ScaledWorkload{{Kind: "Deployment", Name: "claude", Replicas: 3}, {Kind: "Deployment", Name: "gone", Replicas: 1}}
 	})
 	objs := agentWorkloads()
 	objs[0].(*appsv1.Deployment).Spec.Replicas = ptr.To[int32](1) // scaled up by hand after the freeze
@@ -161,6 +161,6 @@ func TestRestoreKeepsAManualScaleUp(t *testing.T) {
 	}
 }
 
-func reqFor(p *leashv1alpha1.AgentPolicy) ctrl.Request {
+func reqFor(p *leashv1.AgentPolicy) ctrl.Request {
 	return ctrl.Request{NamespacedName: types.NamespacedName{Namespace: p.Namespace, Name: p.Name}}
 }

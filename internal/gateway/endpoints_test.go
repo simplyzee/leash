@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	leashv1alpha1 "github.com/simplyzee/leash/api/v1alpha1"
+	leashv1 "github.com/simplyzee/leash/api/v1"
 )
 
 func (h *harness) do(t *testing.T, method, path, body string) (*http.Response, string) {
@@ -68,7 +68,7 @@ func TestProviderEndpoints(t *testing.T) {
 
 func TestPostWithoutModelRefused(t *testing.T) {
 	up := newUpstream(t, "application/json", `{}`)
-	allowAll := func(p *leashv1alpha1.AgentPolicy) { p.Spec.Models.Allow = []string{"*"} }
+	allowAll := func(p *leashv1.AgentPolicy) { p.Spec.Models.Allow = []string{"*"} }
 	h := newHarness(t, testPolicy(allowAll), up.URL, up.URL)
 	resp, body := h.post(t, "/openai/v1/chat/completions", `{"messages":[]}`)
 	if resp.StatusCode != http.StatusForbidden || !strings.Contains(body, "names no model") {

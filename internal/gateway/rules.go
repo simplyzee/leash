@@ -13,7 +13,7 @@ import (
 	"sync"
 	"time"
 
-	leashv1alpha1 "github.com/simplyzee/leash/api/v1alpha1"
+	leashv1 "github.com/simplyzee/leash/api/v1"
 	"github.com/simplyzee/leash/internal/toolrules"
 )
 
@@ -47,7 +47,7 @@ func matchAny(patterns []string, name string) bool {
 }
 
 // ModelAllowed reports whether p lets its agents call model.
-func ModelAllowed(p *leashv1alpha1.AgentPolicy, model string) (bool, string) {
+func ModelAllowed(p *leashv1.AgentPolicy, model string) (bool, string) {
 	switch {
 	case p.Spec.Frozen:
 		return false, "agent is frozen by its AgentPolicy kill switch"
@@ -63,7 +63,7 @@ func ModelAllowed(p *leashv1alpha1.AgentPolicy, model string) (bool, string) {
 
 // ModelAPIAllowed reports whether p lets its agents use a provider at all, for
 // requests that name no model (such as listing models).
-func ModelAPIAllowed(p *leashv1alpha1.AgentPolicy) (bool, string) {
+func ModelAPIAllowed(p *leashv1.AgentPolicy) (bool, string) {
 	switch {
 	case p.Spec.Frozen:
 		return false, "agent is frozen by its AgentPolicy kill switch"
@@ -73,7 +73,7 @@ func ModelAPIAllowed(p *leashv1alpha1.AgentPolicy) (bool, string) {
 	return true, ""
 }
 
-func serverRule(p *leashv1alpha1.AgentPolicy, server string) *leashv1alpha1.MCPServerRule {
+func serverRule(p *leashv1.AgentPolicy, server string) *leashv1.MCPServerRule {
 	if p.Spec.MCP == nil {
 		return nil
 	}
@@ -86,7 +86,7 @@ func serverRule(p *leashv1alpha1.AgentPolicy, server string) *leashv1alpha1.MCPS
 }
 
 // ServerAllowed reports whether p lets its agents talk to an MCP server at all.
-func ServerAllowed(p *leashv1alpha1.AgentPolicy, server string) (bool, string) {
+func ServerAllowed(p *leashv1.AgentPolicy, server string) (bool, string) {
 	switch {
 	case p.Spec.Frozen:
 		return false, "agent is frozen by its AgentPolicy kill switch"
@@ -100,7 +100,7 @@ func ServerAllowed(p *leashv1alpha1.AgentPolicy, server string) (bool, string) {
 
 // ToolDecision decides one MCP tool call. Rules are checked in order:
 // denyTools, requireApproval, allowTools.
-func ToolDecision(p *leashv1alpha1.AgentPolicy, server, tool string) (Decision, string) {
+func ToolDecision(p *leashv1.AgentPolicy, server, tool string) (Decision, string) {
 	if ok, reason := ServerAllowed(p, server); !ok {
 		return Deny, reason
 	}
@@ -120,7 +120,7 @@ func ToolDecision(p *leashv1alpha1.AgentPolicy, server, tool string) (Decision, 
 // ToolDecision does; a call that is allowed or held is then checked against the
 // server's tool rules, which can deny it or hold it but never let more through.
 // rule names the tool rule that decided, if one did.
-func ToolCallDecision(p *leashv1alpha1.AgentPolicy, server, tool string, args json.RawMessage) (d Decision, reason, rule string) {
+func ToolCallDecision(p *leashv1.AgentPolicy, server, tool string, args json.RawMessage) (d Decision, reason, rule string) {
 	d, reason = ToolDecision(p, server, tool)
 	if d == Deny {
 		return d, reason, ""
@@ -142,7 +142,7 @@ func ToolCallDecision(p *leashv1alpha1.AgentPolicy, server, tool string, args js
 		return Deny, fmt.Sprintf("tool %q is denied because the tool rules couldn't check it: %v", tool, err), rule
 	case m == nil:
 		return d, reason, ""
-	case m.Action == leashv1alpha1.ToolRuleRequireApproval:
+	case m.Action == leashv1.ToolRuleRequireApproval:
 		return NeedsApproval, withMessage(fmt.Sprintf("tool %q requires human approval under rule %q", tool, m.Name), m.Message), rule
 	default:
 		return Deny, withMessage(fmt.Sprintf("tool %q is denied by rule %q", tool, m.Name), m.Message), rule
@@ -169,7 +169,7 @@ type compiled struct {
 
 var compiledRules = &ruleCache{m: map[string]compiled{}}
 
-func (c *ruleCache) get(p *leashv1alpha1.AgentPolicy, server string, rules []leashv1alpha1.ToolRule) ([]toolrules.Rule, error) {
+func (c *ruleCache) get(p *leashv1.AgentPolicy, server string, rules []leashv1.ToolRule) ([]toolrules.Rule, error) {
 	key := fmt.Sprintf("%s/%d/%s", p.UID, p.Generation, server)
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -187,7 +187,7 @@ func (c *ruleCache) get(p *leashv1alpha1.AgentPolicy, server string, rules []lea
 const defaultApprovalTimeout = 5 * time.Minute
 
 // approvalTimeout returns the policy's approval timeout, or the default.
-func approvalTimeout(p *leashv1alpha1.AgentPolicy) time.Duration {
+func approvalTimeout(p *leashv1.AgentPolicy) time.Duration {
 	if p.Spec.MCP != nil && p.Spec.MCP.ApprovalTimeout != nil {
 		return p.Spec.MCP.ApprovalTimeout.Duration
 	}

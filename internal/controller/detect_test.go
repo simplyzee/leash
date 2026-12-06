@@ -19,7 +19,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
-	leashv1alpha1 "github.com/simplyzee/leash/api/v1alpha1"
+	leashv1 "github.com/simplyzee/leash/api/v1"
 )
 
 func fakeDiscovery(cilium bool) *discoveryfake.FakeDiscovery {
@@ -56,14 +56,14 @@ func TestDetectBackend(t *testing.T) {
 		want       string
 		wantReason string
 	}{
-		{name: "explicit cilium is kept", mode: "cilium", objs: []client.Object{anetd}, want: leashv1alpha1.BackendCilium},
-		{name: "explicit kubernetes is kept", mode: "kubernetes", cilium: true, want: leashv1alpha1.BackendKubernetes},
-		{name: "no Cilium API", mode: "auto", want: leashv1alpha1.BackendKubernetes, wantReason: "isn't served"},
-		{name: "self-managed Cilium", mode: "auto", cilium: true, objs: []client.Object{plainNode, ciliumConfig("true")}, want: leashv1alpha1.BackendCilium},
-		{name: "Cilium without its config map", mode: "", cilium: true, objs: []client.Object{plainNode}, want: leashv1alpha1.BackendCilium},
-		{name: "GKE Dataplane V2", mode: "auto", cilium: true, objs: []client.Object{anetd, plainNode}, want: leashv1alpha1.BackendKubernetes, wantReason: "GKE Dataplane V2"},
-		{name: "AKS managed Cilium", mode: "auto", cilium: true, objs: []client.Object{aksNode, ciliumConfig("true")}, want: leashv1alpha1.BackendKubernetes, wantReason: "--network-backend=cilium"},
-		{name: "Cilium with the L7 proxy off", mode: "auto", cilium: true, objs: []client.Object{plainNode, ciliumConfig("false")}, want: leashv1alpha1.BackendKubernetes, wantReason: "L7 proxy is off"},
+		{name: "explicit cilium is kept", mode: "cilium", objs: []client.Object{anetd}, want: string(leashv1.BackendCilium)},
+		{name: "explicit kubernetes is kept", mode: "kubernetes", cilium: true, want: string(leashv1.BackendKubernetes)},
+		{name: "no Cilium API", mode: "auto", want: string(leashv1.BackendKubernetes), wantReason: "isn't served"},
+		{name: "self-managed Cilium", mode: "auto", cilium: true, objs: []client.Object{plainNode, ciliumConfig("true")}, want: string(leashv1.BackendCilium)},
+		{name: "Cilium without its config map", mode: "", cilium: true, objs: []client.Object{plainNode}, want: string(leashv1.BackendCilium)},
+		{name: "GKE Dataplane V2", mode: "auto", cilium: true, objs: []client.Object{anetd, plainNode}, want: string(leashv1.BackendKubernetes), wantReason: "GKE Dataplane V2"},
+		{name: "AKS managed Cilium", mode: "auto", cilium: true, objs: []client.Object{aksNode, ciliumConfig("true")}, want: string(leashv1.BackendKubernetes), wantReason: "--network-backend=cilium"},
+		{name: "Cilium with the L7 proxy off", mode: "auto", cilium: true, objs: []client.Object{plainNode, ciliumConfig("false")}, want: string(leashv1.BackendKubernetes), wantReason: "L7 proxy is off"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -30,7 +30,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	leashv1alpha1 "github.com/simplyzee/leash/api/v1alpha1"
+	leashv1 "github.com/simplyzee/leash/api/v1"
 	"github.com/simplyzee/leash/internal/audit"
 	"github.com/simplyzee/leash/internal/vault"
 )
@@ -102,7 +102,7 @@ type AgentIdentityReconciler struct {
 
 // VaultPathsAllowed checks an identity's secret paths against the operator's
 // allowlist.
-func VaultPathsAllowed(id *leashv1alpha1.AgentIdentity, allowed []string) error {
+func VaultPathsAllowed(id *leashv1.AgentIdentity, allowed []string) error {
 	if len(allowed) == 0 {
 		return errors.New("Leash has no Vault path allowlist (vault.allowedPaths in the chart, --vault-allowed-paths), so it grants no Vault paths")
 	}
@@ -132,19 +132,19 @@ func VaultPathsAllowed(id *leashv1alpha1.AgentIdentity, allowed []string) error 
 
 // VaultObjectName names the Vault policy, role and entity for an identity. The
 // namespace cannot contain dots, so names are unique per identity.
-func VaultObjectName(id *leashv1alpha1.AgentIdentity) string {
+func VaultObjectName(id *leashv1.AgentIdentity) string {
 	return "leash." + id.Namespace + "." + id.Name
 }
 
 // Vault auth methods an identity can use.
 const (
-	AuthMethodKubernetes = "kubernetes"
-	AuthMethodJWT        = "jwt"
+	AuthMethodKubernetes = leashv1.VaultAuthKubernetes
+	AuthMethodJWT        = leashv1.VaultAuthJWT
 	defaultJWTAudience   = "vault"
 )
 
 // VaultAuthMethod is the identity's auth method, kubernetes by default.
-func VaultAuthMethod(id *leashv1alpha1.AgentIdentity) string {
+func VaultAuthMethod(id *leashv1.AgentIdentity) leashv1.VaultAuthMethod {
 	if id.Spec.Vault != nil && id.Spec.Vault.AuthMethod == AuthMethodJWT {
 		return AuthMethodJWT
 	}
@@ -154,14 +154,14 @@ func VaultAuthMethod(id *leashv1alpha1.AgentIdentity) string {
 // VaultEntityAlias is the alias Vault gives the agents' logins: with the
 // Kubernetes auth method (alias_name_source serviceaccount_name)
 // <namespace>/<serviceaccount>, and with JWT the token's subject.
-func VaultEntityAlias(id *leashv1alpha1.AgentIdentity) string {
+func VaultEntityAlias(id *leashv1.AgentIdentity) string {
 	if VaultAuthMethod(id) == AuthMethodJWT {
 		return serviceAccountSubject(id)
 	}
 	return id.Namespace + "/" + id.Spec.ServiceAccountName
 }
 
-func serviceAccountSubject(id *leashv1alpha1.AgentIdentity) string {
+func serviceAccountSubject(id *leashv1.AgentIdentity) string {
 	return "system:serviceaccount:" + id.Namespace + ":" + id.Spec.ServiceAccountName
 }
 
@@ -169,7 +169,7 @@ var leasePrefixRE = regexp.MustCompile(`^[A-Za-z0-9_\-.]+(/[A-Za-z0-9_\-.]+)+$`)
 
 // ValidateIdentity re-checks the CRD's rules, which also keeps HCL injection out
 // of the generated Vault policy.
-func ValidateIdentity(id *leashv1alpha1.AgentIdentity) error {
+func ValidateIdentity(id *leashv1.AgentIdentity) error {
 	var errs []error
 	if id.Spec.ServiceAccountName == "" {
 		errs = append(errs, errors.New("serviceAccountName is required"))
@@ -206,7 +206,7 @@ func ValidateIdentity(id *leashv1alpha1.AgentIdentity) error {
 }
 
 // VaultPolicyHCL renders the read-only ACL policy for an identity's secret paths.
-func VaultPolicyHCL(id *leashv1alpha1.AgentIdentity) string {
+func VaultPolicyHCL(id *leashv1.AgentIdentity) string {
 	paths := append([]string(nil), id.Spec.Vault.SecretPaths...)
 	sort.Strings(paths)
 	var b strings.Builder
@@ -226,7 +226,7 @@ func VaultPolicyHCL(id *leashv1alpha1.AgentIdentity) string {
 func (r *AgentIdentityReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
 	log := logf.FromContext(ctx)
 
-	id := &leashv1alpha1.AgentIdentity{}
+	id := &leashv1.AgentIdentity{}
 	if err := r.Get(ctx, req.NamespacedName, id); err != nil {
 		return ctrl.Result{}, client.IgnoreNotFound(err)
 	}
@@ -246,7 +246,7 @@ func (r *AgentIdentityReconciler) Reconcile(ctx context.Context, req ctrl.Reques
 	original := id.Status.DeepCopy()
 
 	if err := ValidateIdentity(id); err != nil {
-		setIdentityReady(id, leashv1alpha1.PhaseError, metav1.ConditionFalse, ReasonInvalidIdentity, err.Error())
+		setIdentityReady(id, leashv1.PhaseError, metav1.ConditionFalse, ReasonInvalidIdentity, err.Error())
 		r.Recorder.Event(id, corev1.EventTypeWarning, ReasonInvalidIdentity, err.Error())
 		return ctrl.Result{}, r.updateIdentityStatus(ctx, id, original)
 	}
@@ -262,7 +262,7 @@ func (r *AgentIdentityReconciler) Reconcile(ctx context.Context, req ctrl.Reques
 				// Deleting the policy also cuts off tokens already issued.
 				id.Status.Vault = nil
 			}
-			setIdentityReady(id, leashv1alpha1.PhaseError, metav1.ConditionFalse, ReasonVaultPathsRefused, err.Error())
+			setIdentityReady(id, leashv1.PhaseError, metav1.ConditionFalse, ReasonVaultPathsRefused, err.Error())
 			r.Recorder.Event(id, corev1.EventTypeWarning, ReasonVaultPathsRefused, err.Error())
 			return ctrl.Result{}, r.updateIdentityStatus(ctx, id, original)
 		}
@@ -277,7 +277,7 @@ func (r *AgentIdentityReconciler) Reconcile(ctx context.Context, req ctrl.Reques
 	}
 
 	if err := r.ensureServiceAccount(ctx, id); err != nil {
-		setIdentityReady(id, leashv1alpha1.PhaseError, metav1.ConditionFalse, ReasonServiceAccountError, err.Error())
+		setIdentityReady(id, leashv1.PhaseError, metav1.ConditionFalse, ReasonServiceAccountError, err.Error())
 		if serr := r.updateIdentityStatus(ctx, id, original); serr != nil {
 			log.Error(serr, "updating status")
 		}
@@ -296,7 +296,7 @@ func (r *AgentIdentityReconciler) Reconcile(ctx context.Context, req ctrl.Reques
 		// Vault removed from the spec: tidy up what Leash created.
 		if id.Status.Vault != nil && r.Vault != nil {
 			if err := r.cleanupVault(ctx, id); err != nil {
-				setIdentityReady(id, leashv1alpha1.PhaseError, metav1.ConditionFalse, ReasonVaultError, err.Error())
+				setIdentityReady(id, leashv1.PhaseError, metav1.ConditionFalse, ReasonVaultError, err.Error())
 				if serr := r.updateIdentityStatus(ctx, id, original); serr != nil {
 					log.Error(serr, "updating status")
 				}
@@ -312,13 +312,13 @@ func (r *AgentIdentityReconciler) Reconcile(ctx context.Context, req ctrl.Reques
 		}
 
 	case r.Vault == nil:
-		setIdentityReady(id, leashv1alpha1.PhaseError, metav1.ConditionFalse, ReasonVaultNotConfigured,
+		setIdentityReady(id, leashv1.PhaseError, metav1.ConditionFalse, ReasonVaultNotConfigured,
 			"spec.vault is set but Leash is running without Vault; start it with --vault-addr")
 		return ctrl.Result{}, r.updateIdentityStatus(ctx, id, original)
 
 	default:
 		if err := r.syncVault(ctx, id, frozen); err != nil {
-			setIdentityReady(id, leashv1alpha1.PhaseError, metav1.ConditionFalse, ReasonVaultError, err.Error())
+			setIdentityReady(id, leashv1.PhaseError, metav1.ConditionFalse, ReasonVaultError, err.Error())
 			if serr := r.updateIdentityStatus(ctx, id, original); serr != nil {
 				log.Error(serr, "updating status")
 			}
@@ -328,14 +328,14 @@ func (r *AgentIdentityReconciler) Reconcile(ctx context.Context, req ctrl.Reques
 
 	revokeErr := r.revokeLeases(ctx, id, frozen)
 
-	wasFrozen := original.Phase == leashv1alpha1.PhaseFrozen
+	wasFrozen := original.Phase == leashv1.PhaseFrozen
 	switch {
 	case frozen && revokeErr != nil:
 		if !wasFrozen {
 			now := metav1.Now()
 			id.Status.FrozenAt = &now
 		}
-		setIdentityReady(id, leashv1alpha1.PhaseFrozen, metav1.ConditionFalse, ReasonRevokeFailed,
+		setIdentityReady(id, leashv1.PhaseFrozen, metav1.ConditionFalse, ReasonRevokeFailed,
 			"Frozen by the linked AgentPolicy"+vaultFreezeNote(id)+", but revoking leases failed (retrying): "+revokeErr.Error())
 		if serr := r.updateIdentityStatus(ctx, id, original); serr != nil {
 			log.Error(serr, "updating status")
@@ -348,7 +348,7 @@ func (r *AgentIdentityReconciler) Reconcile(ctx context.Context, req ctrl.Reques
 			r.Recorder.Eventf(id, corev1.EventTypeWarning, ReasonFrozen,
 				"AgentPolicy %s kill switch engaged: identity frozen%s", id.Spec.PolicyRef.Name, vaultFreezeNote(id))
 		}
-		setIdentityReady(id, leashv1alpha1.PhaseFrozen, metav1.ConditionTrue, ReasonFrozen,
+		setIdentityReady(id, leashv1.PhaseFrozen, metav1.ConditionTrue, ReasonFrozen,
 			"Frozen by the linked AgentPolicy"+vaultFreezeNote(id))
 	default:
 		if wasFrozen {
@@ -356,10 +356,10 @@ func (r *AgentIdentityReconciler) Reconcile(ctx context.Context, req ctrl.Reques
 			r.Recorder.Event(id, corev1.EventTypeNormal, ReasonUnfrozen, "Kill switch released: Vault entity re-enabled")
 		}
 		if missingPolicy != "" {
-			setIdentityReady(id, leashv1alpha1.PhaseActive, metav1.ConditionFalse, ReasonPolicyNotFound,
+			setIdentityReady(id, leashv1.PhaseActive, metav1.ConditionFalse, ReasonPolicyNotFound,
 				fmt.Sprintf("AgentPolicy %q not found, so the kill switch cannot reach this identity", missingPolicy))
 		} else {
-			setIdentityReady(id, leashv1alpha1.PhaseActive, metav1.ConditionTrue, ReasonActive, "Identity active")
+			setIdentityReady(id, leashv1.PhaseActive, metav1.ConditionTrue, ReasonActive, "Identity active")
 		}
 	}
 
@@ -369,7 +369,7 @@ func (r *AgentIdentityReconciler) Reconcile(ctx context.Context, req ctrl.Reques
 
 // revokeLeases revokes the spec.vault.revokeOnFreeze leases once per freeze,
 // and forgets that it did on unfreeze.
-func (r *AgentIdentityReconciler) revokeLeases(ctx context.Context, id *leashv1alpha1.AgentIdentity, frozen bool) error {
+func (r *AgentIdentityReconciler) revokeLeases(ctx context.Context, id *leashv1.AgentIdentity, frozen bool) error {
 	if !frozen {
 		id.Status.LeasesRevokedAt = nil
 		return nil
@@ -408,7 +408,7 @@ func LeasePrefixAllowed(secretPaths []string, prefix string) bool {
 	return false
 }
 
-func (r *AgentIdentityReconciler) ensureServiceAccount(ctx context.Context, id *leashv1alpha1.AgentIdentity) error {
+func (r *AgentIdentityReconciler) ensureServiceAccount(ctx context.Context, id *leashv1.AgentIdentity) error {
 	sa := &corev1.ServiceAccount{}
 	key := types.NamespacedName{Namespace: id.Namespace, Name: id.Spec.ServiceAccountName}
 	err := r.Get(ctx, key, sa)
@@ -433,11 +433,11 @@ func (r *AgentIdentityReconciler) ensureServiceAccount(ctx context.Context, id *
 
 // policyFrozen reports whether the linked AgentPolicy has its kill switch engaged.
 // missing is the policy name when the reference points nowhere.
-func (r *AgentIdentityReconciler) policyFrozen(ctx context.Context, id *leashv1alpha1.AgentIdentity) (frozen bool, missing string, err error) {
+func (r *AgentIdentityReconciler) policyFrozen(ctx context.Context, id *leashv1.AgentIdentity) (frozen bool, missing string, err error) {
 	if id.Spec.PolicyRef == nil {
 		return false, "", nil
 	}
-	p := &leashv1alpha1.AgentPolicy{}
+	p := &leashv1.AgentPolicy{}
 	if err := r.Get(ctx, types.NamespacedName{Namespace: id.Namespace, Name: id.Spec.PolicyRef.Name}, p); err != nil {
 		if apierrors.IsNotFound(err) {
 			return false, id.Spec.PolicyRef.Name, nil
@@ -447,13 +447,13 @@ func (r *AgentIdentityReconciler) policyFrozen(ctx context.Context, id *leashv1a
 	return p.Spec.Frozen, "", nil
 }
 
-func (r *AgentIdentityReconciler) syncVault(ctx context.Context, id *leashv1alpha1.AgentIdentity, frozen bool) error {
+func (r *AgentIdentityReconciler) syncVault(ctx context.Context, id *leashv1.AgentIdentity, frozen bool) error {
 	spec := id.Spec.Vault
 	name := VaultObjectName(id)
 	method := VaultAuthMethod(id)
 	mount := spec.AuthMount
 	if mount == "" {
-		mount = method
+		mount = string(method)
 	}
 	ttl := defaultVaultTTL
 	if spec.TTL != nil {
@@ -506,7 +506,7 @@ func (r *AgentIdentityReconciler) syncVault(ctx context.Context, id *leashv1alph
 		return err
 	}
 
-	id.Status.Vault = &leashv1alpha1.VaultStatus{
+	id.Status.Vault = &leashv1.VaultStatus{
 		AuthMethod:    method,
 		AuthMount:     mount,
 		Role:          name,
@@ -519,7 +519,7 @@ func (r *AgentIdentityReconciler) syncVault(ctx context.Context, id *leashv1alph
 }
 
 // cleanupVault removes what Leash created in Vault, as recorded in status.
-func (r *AgentIdentityReconciler) cleanupVault(ctx context.Context, id *leashv1alpha1.AgentIdentity) error {
+func (r *AgentIdentityReconciler) cleanupVault(ctx context.Context, id *leashv1.AgentIdentity) error {
 	v := id.Status.Vault
 	if v == nil || r.Vault == nil {
 		return nil
@@ -540,18 +540,18 @@ func (r *AgentIdentityReconciler) cleanupVault(ctx context.Context, id *leashv1a
 	return nil
 }
 
-func vaultFreezeNote(id *leashv1alpha1.AgentIdentity) string {
+func vaultFreezeNote(id *leashv1.AgentIdentity) string {
 	if id.Status.Vault != nil {
 		return "; Vault entity disabled, agent tokens are rejected"
 	}
 	return ""
 }
 
-func setIdentityReady(id *leashv1alpha1.AgentIdentity, phase string, status metav1.ConditionStatus, reason, message string) {
+func setIdentityReady(id *leashv1.AgentIdentity, phase leashv1.Phase, status metav1.ConditionStatus, reason, message string) {
 	id.Status.Phase = phase
 	id.Status.ObservedGeneration = id.Generation
 	meta.SetStatusCondition(&id.Status.Conditions, metav1.Condition{
-		Type:               leashv1alpha1.ConditionReady,
+		Type:               leashv1.ConditionReady,
 		Status:             status,
 		Reason:             reason,
 		Message:            message,
@@ -559,7 +559,7 @@ func setIdentityReady(id *leashv1alpha1.AgentIdentity, phase string, status meta
 	})
 }
 
-func (r *AgentIdentityReconciler) updateIdentityStatus(ctx context.Context, id *leashv1alpha1.AgentIdentity, original *leashv1alpha1.AgentIdentityStatus) error {
+func (r *AgentIdentityReconciler) updateIdentityStatus(ctx context.Context, id *leashv1.AgentIdentity, original *leashv1.AgentIdentityStatus) error {
 	if equality.Semantic.DeepEqual(*original, id.Status) {
 		return nil
 	}
@@ -570,7 +570,7 @@ func (r *AgentIdentityReconciler) updateIdentityStatus(ctx context.Context, id *
 
 // IndexIdentityByPolicyRef is the field indexer for PolicyRefIndex.
 func IndexIdentityByPolicyRef(obj client.Object) []string {
-	id, ok := obj.(*leashv1alpha1.AgentIdentity)
+	id, ok := obj.(*leashv1.AgentIdentity)
 	if !ok || id.Spec.PolicyRef == nil {
 		return nil
 	}
@@ -579,7 +579,7 @@ func IndexIdentityByPolicyRef(obj client.Object) []string {
 
 // identitiesForPolicy maps an AgentPolicy event to the identities linked to it.
 func (r *AgentIdentityReconciler) identitiesForPolicy(ctx context.Context, obj client.Object) []reconcile.Request {
-	var list leashv1alpha1.AgentIdentityList
+	var list leashv1.AgentIdentityList
 	if err := r.List(ctx, &list, client.InNamespace(obj.GetNamespace()), client.MatchingFields{PolicyRefIndex: obj.GetName()}); err != nil {
 		logf.FromContext(ctx).Error(err, "listing identities for AgentPolicy", "policy", obj.GetName())
 		return nil
@@ -593,13 +593,13 @@ func (r *AgentIdentityReconciler) identitiesForPolicy(ctx context.Context, obj c
 
 // SetupWithManager registers the controller and the policyRef index.
 func (r *AgentIdentityReconciler) SetupWithManager(ctx context.Context, mgr ctrl.Manager) error {
-	if err := mgr.GetFieldIndexer().IndexField(ctx, &leashv1alpha1.AgentIdentity{}, PolicyRefIndex, IndexIdentityByPolicyRef); err != nil {
+	if err := mgr.GetFieldIndexer().IndexField(ctx, &leashv1.AgentIdentity{}, PolicyRefIndex, IndexIdentityByPolicyRef); err != nil {
 		return err
 	}
 	return ctrl.NewControllerManagedBy(mgr).
-		For(&leashv1alpha1.AgentIdentity{}).
+		For(&leashv1.AgentIdentity{}).
 		Owns(&corev1.ServiceAccount{}).
-		Watches(&leashv1alpha1.AgentPolicy{},
+		Watches(&leashv1.AgentPolicy{},
 			handler.EnqueueRequestsFromMapFunc(r.identitiesForPolicy),
 			builder.WithPredicates(predicate.GenerationChangedPredicate{})).
 		Named("agentidentity").
@@ -617,7 +617,7 @@ func hasDotSegment(p string) bool {
 
 // prevMethod is the auth method recorded in status; identities from before
 // authMethod existed used Kubernetes auth.
-func prevMethod(v *leashv1alpha1.VaultStatus) string {
+func prevMethod(v *leashv1.VaultStatus) leashv1.VaultAuthMethod {
 	if v.AuthMethod == "" {
 		return AuthMethodKubernetes
 	}
@@ -626,8 +626,8 @@ func prevMethod(v *leashv1alpha1.VaultStatus) string {
 
 // setPolicyLinked reports whether the identity is tied to an AgentPolicy, with
 // a warning event when it stops being so.
-func (r *AgentIdentityReconciler) setPolicyLinked(id *leashv1alpha1.AgentIdentity, missingPolicy string) {
-	c := metav1.Condition{Type: leashv1alpha1.ConditionPolicyLinked, ObservedGeneration: id.Generation}
+func (r *AgentIdentityReconciler) setPolicyLinked(id *leashv1.AgentIdentity, missingPolicy string) {
+	c := metav1.Condition{Type: leashv1.ConditionPolicyLinked, ObservedGeneration: id.Generation}
 	switch {
 	case id.Spec.PolicyRef == nil:
 		c.Status, c.Reason = metav1.ConditionFalse, ReasonNoPolicyRef

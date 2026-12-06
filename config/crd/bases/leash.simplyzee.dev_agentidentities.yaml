@@ -71,6 +71,7 @@ spec:
                 properties:
                   name:
                     description: Name of the AgentPolicy.
+                    maxLength: 253
                     minLength: 1
                     type: string
                 required:
@@ -141,6 +142,7 @@ spec:
                       Later path segments may use Vault globs (* and +). The first segment must be
                       a literal mount name, and sys/, auth/ and identity/ are not allowed.
                     items:
+                      maxLength: 256
                       pattern: ^[A-Za-z0-9_\-.]+/[A-Za-z0-9_\-./+*]*$
                       type: string
                     maxItems: 32

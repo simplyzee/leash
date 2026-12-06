@@ -131,6 +131,9 @@ spec:
                 properties:
                   kind:
                     description: Kind is model or mcp.
+                    enum:
+                    - model
+                    - mcp
                     type: string
                   reason:
                     type: string

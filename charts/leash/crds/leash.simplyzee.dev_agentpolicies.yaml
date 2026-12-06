@@ -130,12 +130,15 @@ spec:
                       properties:
                         cidr:
                           description: CIDR to allow, for example 160.79.104.0/23.
+                          maxLength: 64
                           minLength: 1
                           type: string
                         except:
                           description: Except lists sub-ranges of CIDR to keep blocked.
                           items:
+                            maxLength: 64
                             type: string
+                          maxItems: 32
                           type: array
                           x-kubernetes-list-type: atomic
                         ports:
@@ -166,6 +169,7 @@ spec:
                         type: object
                       namespace:
                         description: Namespace the DNS pods run in. Defaults to kube-system.
+                        maxLength: 63
                         type: string
                     type: object
                   endpoints:
@@ -177,6 +181,7 @@ spec:
                         namespace:
                           description: Namespace of the target pods. Defaults to the
                             policy's namespace.
+                          maxLength: 63
                           type: string
                         ports:
                           description: Ports allowed (TCP). Empty means all ports.
@@ -251,12 +256,14 @@ spec:
                         matchName:
                           description: MatchName is an exact DNS name, for example
                             api.anthropic.com.
+                          maxLength: 253
                           pattern: ^[-a-zA-Z0-9_.]+$
                           type: string
                         matchPattern:
                           description: |-
                             MatchPattern is a DNS name with wildcards, for example *.githubusercontent.com.
                             In Cilium, * matches within a single DNS label.
+                          maxLength: 253
                           pattern: ^[-a-zA-Z0-9_.*]+$
                           type: string
                         ports:
@@ -365,7 +372,9 @@ spec:
                             AllowTools lists the tools (with * globs) the agents may call. If empty,
                             every tool that is not denied is allowed.
                           items:
+                            maxLength: 256
                             type: string
+                          maxItems: 128
                           type: array
                           x-kubernetes-list-type: atomic
                         denyTools:
@@ -373,12 +382,15 @@ spec:
                             DenyTools lists tools (with * globs) that are always refused. Denied tools
                             are also hidden from tools/list.
                           items:
+                            maxLength: 256
                             type: string
+                          maxItems: 128
                           type: array
                           x-kubernetes-list-type: atomic
                         name:
                           description: Name of the server in the gateway's MCP server
                             registry.
+                          maxLength: 63
                           minLength: 1
                           type: string
                         requireApproval:
@@ -386,7 +398,9 @@ spec:
                             RequireApproval lists tools (with * globs) that need a human to approve each
                             call, through a ToolApproval resource.
                           items:
+                            maxLength: 256
                             type: string
+                          maxItems: 128
                           type: array
                           x-kubernetes-list-type: atomic
                         toolRules:
@@ -422,7 +436,9 @@ spec:
                                 description: Tools are the tool names (with * globs)
                                   the rule applies to.
                                 items:
+                                  maxLength: 256
                                   type: string
+                                maxItems: 128
                                 minItems: 1
                                 type: array
                                 x-kubernetes-list-type: atomic
@@ -468,6 +484,8 @@ spec:
                       Allow lists the models the agents may call. Entries may use * globs, for
                       example claude-sonnet-* or gpt-4.1-mini.
                     items:
+                      maxLength: 256
+                      minLength: 1
                       type: string
                     maxItems: 64
                     minItems: 1
@@ -546,7 +564,7 @@ spec:
                   cilium or kubernetes.'
                 type: string
               conditions:
-                description: 'Conditions: Ready and Degraded.'
+                description: 'Conditions: Ready, Degraded and EgressWidened.'
                 items:
                   description: Condition contains details for one aspect of the current
                     state of this API Resource.

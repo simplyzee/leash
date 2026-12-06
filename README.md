@@ -13,10 +13,12 @@
 
 <p align="center"><b>kagent and agent-sandbox run your agents. Leash keeps them on a leash.</b></p>
 
-<p align="center"><a href="https://leash.simplyzee.dev">Website</a> · <a href="https://leash.simplyzee.dev/docs/">Docs</a> · <a href="https://leash.simplyzee.dev/docs/quick-start/">Quick start</a></p>
+<p align="center"><a href="https://leash.simplyzee.dev">Website</a> · <a href="https://leash.simplyzee.dev/docs/">Docs</a> · <a href="https://leash.simplyzee.dev/docs/quick-start/">Quick start</a> · <a href="https://github.com/simplyzee/leash/discussions">Discussions</a> · <a href="https://github.com/simplyzee/leash/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22">Good first issues</a></p>
 
 <p align="center">
-  <a href="https://leash.simplyzee.dev/film/leash-1.0.mp4"><img alt="Watch the Leash 1.0 film (1:45)" src="docs/assets/leash-1.0-film-poster.jpg" width="720"></a>
+  <a href="https://leash.simplyzee.dev/#film"><img alt="The Leash kill switch: one kubectl command freezes an agent, and its gateway, Vault and MCP access stop at once." src="docs/assets/kill-switch.gif" width="640"></a>
+  <br>
+  <sub>One switch, everything stops. <a href="https://leash.simplyzee.dev/#film">Watch the 1:45 film</a>.</sub>
 </p>
 
 Leash is a Kubernetes operator that puts guardrails around AI agent workloads:
@@ -319,3 +321,11 @@ replacing `plugins/leash.yaml` with the release's `kubectl-leash_<version>_krew.
 - [ ] Multi-cluster fleet view and kill switch ([#65](https://github.com/simplyzee/leash/issues/65))
 
 Issues marked [good first issue](https://github.com/simplyzee/leash/labels/good%20first%20issue) or [help wanted](https://github.com/simplyzee/leash/labels/help%20wanted) are open for anyone to pick up.
+
+## Contributing
+
+Bug reports, ideas and pull requests are all welcome: start with
+[CONTRIBUTING.md](CONTRIBUTING.md), a [good first issue](https://github.com/simplyzee/leash/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22),
+or a question in [Discussions](https://github.com/simplyzee/leash/discussions).
+
+If Leash is useful to you, a ⭐ helps other platform teams find it.

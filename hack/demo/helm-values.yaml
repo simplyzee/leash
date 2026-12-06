@@ -3,8 +3,6 @@
 image:
   repository: leash
   tag: demo
-admissionPolicy:
-  enabled: true
 vault:
   enabled: true
   address: http://vault.vault.svc.cluster.local:8200

@@ -4,7 +4,8 @@
 # - an agent's own ServiceAccount can't decide its tool call;
 # - the Leash operator, which may rewrite ToolApprovals to migrate their
 #   storage, can't decide one.
-# Kubernetes 1.30+. The Helm chart renders the same policy (admissionPolicy.enabled).
+# Kubernetes 1.30+. On by default from v1.0: the release's install.yaml includes
+# it, and the Helm chart renders the same policy (admissionPolicy.enabled).
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
 metadata:

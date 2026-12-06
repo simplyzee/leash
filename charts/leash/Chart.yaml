@@ -5,6 +5,8 @@ type: application
 # Set from the git tag by the release workflow.
 version: 0.1.0
 appVersion: "0.1.0"
+# ValidatingAdmissionPolicy (GA) and CRD validation ratcheting.
+kubeVersion: ">=1.30.0-0"
 home: https://github.com/simplyzee/leash
 sources:
   - https://github.com/simplyzee/leash

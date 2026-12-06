@@ -29,7 +29,7 @@ gateway**. To make the gateway mandatory, don't also list the provider in
 `egress.fqdns`.
 
 ```yaml
-apiVersion: leash.simplyzee.dev/v1alpha1
+apiVersion: leash.simplyzee.dev/v1
 kind: AgentPolicy
 metadata:
   name: claude-agent

@@ -53,8 +53,9 @@ replicas share counts every 15 seconds. See
 
 ### Is it ready for production?
 
-The API is `v1alpha1` and may still change between minor releases. Pin a
-version, and read the release notes before upgrading.
+The API is `v1`: from v1.0 it only changes in ways that don't break what you
+have. See [Versions and upgrades](upgrading.md) for what that promises. Read
+the release notes before upgrading.
 
 ### How do I contribute?
 

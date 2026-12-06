@@ -7,7 +7,7 @@ One `AgentPolicy` per group of agent pods. It sets their egress, models, token
 budget, MCP tools and kill switch. Short name: `agp`.
 
 ```yaml
-apiVersion: leash.simplyzee.dev/v1alpha1
+apiVersion: leash.simplyzee.dev/v1
 kind: AgentPolicy
 metadata:
   name: claude-agent

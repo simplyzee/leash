@@ -8,7 +8,7 @@ limited to the paths you list and cut off by its AgentPolicy's kill switch.
 Short name: `aid`. Setting up Vault itself is in [Vault credentials](vault.md).
 
 ```yaml
-apiVersion: leash.simplyzee.dev/v1alpha1
+apiVersion: leash.simplyzee.dev/v1
 kind: AgentIdentity
 metadata:
   name: claude-agent

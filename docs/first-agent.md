@@ -35,7 +35,7 @@ and Azure OpenAI.
 ## 3. Write the policy
 
 ```yaml
-apiVersion: leash.simplyzee.dev/v1alpha1
+apiVersion: leash.simplyzee.dev/v1
 kind: AgentPolicy
 metadata:
   name: claude-agent

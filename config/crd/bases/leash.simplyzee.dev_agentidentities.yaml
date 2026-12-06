@@ -96,6 +96,7 @@ spec:
                     maxLength: 253
                     type: string
                   authMethod:
+                    default: kubernetes
                     description: |-
                       AuthMethod the agents log in with:
                         - kubernetes (the default): Vault's Kubernetes auth method.
@@ -154,6 +155,7 @@ spec:
                       rule: self.all(p, !p.startsWith('sys/') && !p.startsWith('auth/')
                         && !p.startsWith('identity/'))
                   ttl:
+                    default: 15m
                     description: |-
                       TTL of tokens issued to the agents, between 1m and 24h. Defaults to 15m.
                       Tokens cannot be renewed past it, so agents must log in again.

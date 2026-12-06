@@ -563,7 +563,9 @@ func (r *AgentIdentityReconciler) updateIdentityStatus(ctx context.Context, id *
 	if equality.Semantic.DeepEqual(*original, id.Status) {
 		return nil
 	}
-	return r.Status().Update(ctx, id)
+	base := id.DeepCopy()
+	base.Status = *original
+	return r.Status().Patch(ctx, id, client.MergeFrom(base), client.FieldOwner(FieldOwner))
 }
 
 // IndexIdentityByPolicyRef is the field indexer for PolicyRefIndex.

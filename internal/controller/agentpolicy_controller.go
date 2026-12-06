@@ -250,11 +250,19 @@ func (r *AgentPolicyReconciler) setDegraded(p *leashv1alpha1.AgentPolicy, origin
 	meta.SetStatusCondition(&p.Status.Conditions, cond)
 }
 
+// updateStatus patches only the status fields the operator changed. The
+// gateway writes usage and rateLimited at the same time, and a patch never
+// overwrites them or conflicts with its writes.
+// FieldOwner is the field manager the operator writes status as.
+const FieldOwner = "leash-operator"
+
 func (r *AgentPolicyReconciler) updateStatus(ctx context.Context, p *leashv1alpha1.AgentPolicy, original *leashv1alpha1.AgentPolicyStatus) error {
 	if equality.Semantic.DeepEqual(*original, p.Status) {
 		return nil
 	}
-	return r.Status().Update(ctx, p)
+	base := p.DeepCopy()
+	base.Status = *original
+	return r.Status().Patch(ctx, p, client.MergeFrom(base), client.FieldOwner(FieldOwner))
 }
 
 // SetupWithManager registers the controller. It owns the backend's policy kind so

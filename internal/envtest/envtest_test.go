@@ -368,3 +368,44 @@ func TestAgentRunAgainstAPIServer(t *testing.T) {
 		t.Fatalf("after reconcile: %+v", got.Status)
 	}
 }
+
+// Defaults live in the schema, so the stored object shows what applies.
+func TestSchemaDefaults(t *testing.T) {
+	ctx := context.Background()
+	p := validPolicy("defaults")
+	p.Spec.Egress.DNS = &leashv1alpha1.DNSServer{}
+	p.Spec.MCP = &leashv1alpha1.MCPPolicy{Servers: []leashv1alpha1.MCPServerRule{{Name: "github"}}}
+	expectCreate(t, p, "")
+	got := &leashv1alpha1.AgentPolicy{}
+	if err := k8s.Get(ctx, client.ObjectKeyFromObject(p), got); err != nil {
+		t.Fatal(err)
+	}
+	if ports := got.Spec.Egress.FQDNs[0].Ports; len(ports) != 1 || ports[0] != 443 {
+		t.Errorf("fqdns[0].ports = %v, want [443]", ports)
+	}
+	if ports := got.Spec.Egress.CIDRs[0].Ports; len(ports) != 0 {
+		t.Errorf("cidrs[0].ports = %v, want none (all ports)", ports)
+	}
+	if d := got.Spec.Egress.DNS; d.Namespace != "kube-system" || d.MatchLabels["k8s-app"] != "kube-dns" {
+		t.Errorf("dns = %+v", d)
+	}
+	if to := got.Spec.MCP.ApprovalTimeout; to == nil || to.Duration != 5*time.Minute {
+		t.Errorf("approvalTimeout = %v", to)
+	}
+	r := got.Spec.MCP.Redaction
+	if r == nil || r.Enabled == nil || !*r.Enabled || r.Action != leashv1alpha1.RedactReplace ||
+		len(r.Detectors) != 1 || r.Detectors[0] != "default" {
+		t.Errorf("redaction = %+v", r)
+	}
+
+	id := validIdentity("defaults")
+	id.Spec.Vault.TTL = nil
+	expectCreate(t, id, "")
+	gotID := &leashv1alpha1.AgentIdentity{}
+	if err := k8s.Get(ctx, client.ObjectKeyFromObject(id), gotID); err != nil {
+		t.Fatal(err)
+	}
+	if v := gotID.Spec.Vault; v.TTL == nil || v.TTL.Duration != 15*time.Minute || v.AuthMethod != "kubernetes" {
+		t.Errorf("vault = ttl %v, authMethod %q", v.TTL, v.AuthMethod)
+	}
+}

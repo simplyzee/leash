@@ -64,6 +64,7 @@ type VaultSpec struct {
 	//     ServiceAccount tokens. Each Vault token then records the pod it was
 	//     issued to, and Leash revokes a pod's tokens once the pod exits.
 	// +optional
+	// +kubebuilder:default=kubernetes
 	// +kubebuilder:validation:Enum=kubernetes;jwt
 	AuthMethod string `json:"authMethod,omitempty"`
 
@@ -82,6 +83,7 @@ type VaultSpec struct {
 	// TTL of tokens issued to the agents, between 1m and 24h. Defaults to 15m.
 	// Tokens cannot be renewed past it, so agents must log in again.
 	// +optional
+	// +kubebuilder:default="15m"
 	// +kubebuilder:validation:XValidation:rule="duration(self) >= duration('1m') && duration(self) <= duration('24h')",message="ttl must be between 1m and 24h"
 	TTL *metav1.Duration `json:"ttl,omitempty"`
 

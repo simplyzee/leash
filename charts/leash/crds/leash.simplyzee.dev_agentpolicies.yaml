@@ -164,10 +164,13 @@ spec:
                       matchLabels:
                         additionalProperties:
                           type: string
+                        default:
+                          k8s-app: kube-dns
                         description: MatchLabels selects the DNS pods. Defaults to
                           k8s-app=kube-dns.
                         type: object
                       namespace:
+                        default: kube-system
                         description: Namespace the DNS pods run in. Defaults to kube-system.
                         maxLength: 63
                         type: string
@@ -267,6 +270,8 @@ spec:
                           pattern: ^[-a-zA-Z0-9_.*]+$
                           type: string
                         ports:
+                          default:
+                          - 443
                           description: Ports allowed (TCP). Defaults to 443.
                           items:
                             format: int32
@@ -297,6 +302,7 @@ spec:
                   from these agents.
                 properties:
                   approvalTimeout:
+                    default: 5m
                     description: |-
                       ApprovalTimeout is how long a tool call waits for a human decision before it
                       is refused. Between 30s and 1h; defaults to 5m.
@@ -306,17 +312,21 @@ spec:
                       rule: duration(self) >= duration('30s') && duration(self) <=
                         duration('1h')
                   redaction:
+                    default: {}
                     description: |-
                       Redaction removes secrets from what MCP servers send back, before the
                       agents see it. On by default, with the default detectors.
                     properties:
                       action:
+                        default: Replace
                         description: Action is Replace (the default) or Block.
                         enum:
                         - Replace
                         - Block
                         type: string
                       detectors:
+                        default:
+                        - default
                         description: |-
                           Detectors are the built-in detectors to use, by name. "default" means
                           every detector that's on by default. Defaults to ["default"].
@@ -326,6 +336,7 @@ spec:
                         type: array
                         x-kubernetes-list-type: set
                       enabled:
+                        default: true
                         description: Enabled turns redaction on or off. Defaults to
                           true.
                         type: boolean
@@ -688,8 +699,9 @@ spec:
                 type: array
                 x-kubernetes-list-type: atomic
               usage:
-                description: Usage is today's model token usage, written by the Leash
-                  gateway.
+                description: |-
+                  Usage is today's model token usage. Written by the Leash gateway; the
+                  operator writes every other status field.
                 properties:
                   cost:
                     description: Cost is CostMicros in dollars, to the cent, for reading.

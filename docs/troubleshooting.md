@@ -21,6 +21,11 @@ use and warnings in one place. The gateway's refusals all begin with `Leash:`.
 | `tool "…" is denied by the AgentPolicy` | Matches `denyTools`, or isn't in `allowTools` | Change the tool rules |
 | `tool "…" requires human approval` and then a refusal | Nobody decided before `approvalTimeout`, or someone denied | See `kubectl leash approvals` |
 | `unknown model provider` or `unknown MCP server` | Not in the gateway's registry | Add it to `gateway.config` |
+| `… is not an endpoint agents may use on provider …` | The API isn't one of the provider's inference endpoints | Use an inference API, or list it in the provider's `endpoints` |
+| `the request names no model` | No `model` in the body, or a path without a model | Name the model; for Gemini and Bedrock it goes in the path |
+| `deployment "…" is not one the gateway knows` | An Azure OpenAI deployment missing from `deployments` | Add it, mapped to its model |
+| `send no API key in the URL` | A Gemini request with `?key=` | Drop the key: the gateway adds its own |
+| `upstream request failed` (502) | The provider couldn't be reached, or the gateway couldn't get credentials | Check the gateway's log: for Bedrock, its IAM role (IRSA or Pod Identity); for Azure workload identity, its federated credential |
 
 ## The agent can't reach the gateway
 
@@ -60,6 +65,14 @@ narrow its selector.
 | `VaultError` mentioning permission denied | The operator's Vault policy is missing a path. See [Vault credentials](vault.md) |
 | `RevokeFailed` | The operator needs `sudo` on `sys/leases/revoke-prefix/<prefix>` |
 | `UnguardedPods` | Pods use the identity's ServiceAccount without the policy's guardrails. Give them their own ServiceAccount |
+| JWT login refused (`authMethod: jwt`) | The pod's token needs audience `vault` (or `spec.vault.audience`), and the JWT auth method must trust the cluster's issuer. See [Tokens that end with their pod](vault.md#tokens-that-end-with-their-pod) |
+| Tokens of an exited pod still work | The sweep needs `list` and `sudo` on `auth/token/accessors` in the operator's Vault policy; check the operator's log. Tokens of pods Leash never saw are revoked after two minutes |
+
+## Traces don't arrive
+
+- The gateway logs `tracing enabled` at start; if it doesn't, `gateway.tracing.endpoint` isn't set.
+- It sends OTLP over HTTP (`http/protobuf`, usually port 4318), not gRPC.
+- The gateway needs egress to the collector.
 
 ## Getting help
 

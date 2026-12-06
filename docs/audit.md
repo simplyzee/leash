@@ -74,6 +74,9 @@ from the components' ordinary logs:
 | `mcp.access`      | `denied` (server not allowed by the policy) | `server`, `reason` |
 | `mcp.redact`      | `redacted`, `withheld` | `server`, `tool`, `redactions` (a count per detector, never the secrets), `reason` (when withheld) |
 | `policy.freeze`, `policy.unfreeze` | (none) | `reason` |
+| `policy.scale_to_zero`, `policy.restore` | (none) | `reason` (the workloads scaled, for [`scaleToZero`](kill-switch.md#stop-the-agents-too)) |
+| `identity.revoke_leases` | (none) | `reason` (the lease prefixes revoked on freeze) |
+| `identity.revoke_tokens` | (none) | `pod`, `reason` (the Vault tokens of an exited pod, with [`authMethod: jwt`](vault.md#tokens-that-end-with-their-pod)) |
 
 `rate_limited` lines are written at most once a minute per policy and limit;
 `suppressed` counts the refusals left out since the previous one. See

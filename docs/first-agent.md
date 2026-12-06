@@ -23,7 +23,14 @@ ANTHROPIC_API_KEY=placeholder
 |---|---|
 | Anthropic | `ANTHROPIC_BASE_URL=http://leash-gateway.leash-system.svc:8080/anthropic` |
 | OpenAI | `OPENAI_BASE_URL=http://leash-gateway.leash-system.svc:8080/openai/v1` |
+| Google Gemini | The SDK's base URL (`http_options.base_url` in the Gen AI SDKs): `http://leash-gateway.leash-system.svc:8080/gemini` |
+| Amazon Bedrock | `AWS_ENDPOINT_URL_BEDROCK_RUNTIME=http://leash-gateway.leash-system.svc:8080/bedrock`, with placeholder `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`: the gateway re-signs each request with its own role |
+| Azure OpenAI | `AZURE_OPENAI_ENDPOINT=http://leash-gateway.leash-system.svc:8080/azure` |
 | MCP server `github` | `http://leash-gateway.leash-system.svc:8080/mcp/github` (Streamable HTTP) |
+
+The provider names (`anthropic`, `bedrock`, …) are the ones in the gateway's
+config; see [Provider kinds](gateway.md#provider-kinds) for Gemini, Bedrock
+and Azure OpenAI.
 
 ## 3. Write the policy
 

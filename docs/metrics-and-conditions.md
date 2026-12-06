@@ -28,7 +28,12 @@ sum by (model) (increase(leash_gateway_cost_usd_total[1d]))
 sum by (policy, outcome) (rate(leash_gateway_requests_total{outcome!~"allowed|approved"}[5m])) * 60
 ```
 
-The operator serves the standard controller-runtime metrics on `:8080/metrics`.
+The operator serves the standard controller-runtime metrics on `:8080/metrics`,
+and `leash_vault_tokens_revoked_total` (`namespace`, `identity`): Vault tokens
+revoked because their pod exited, for identities with
+[`authMethod: jwt`](vault.md#tokens-that-end-with-their-pod).
+
+With [tracing](tracing.md) on, the gateway also sends a span per request.
 
 ## AgentPolicy conditions
 
@@ -49,8 +54,8 @@ The operator serves the standard controller-runtime metrics on `:8080/metrics`.
 ## Kubernetes events
 
 The operator also records events on the resources, such as `Frozen`,
-`Unfrozen`, `ScaledToZero`, `Restored`, `LeasesRevoked`, `RevokeFailed` and
-`VaultCleanupFailed`:
+`Unfrozen`, `ScaledToZero`, `Restored`, `LeasesRevoked`, `RevokeFailed`,
+`VaultCleanupFailed` and `VaultTokensRevoked`:
 
 ```sh
 kubectl -n agents get events --field-selector involvedObject.kind=AgentPolicy

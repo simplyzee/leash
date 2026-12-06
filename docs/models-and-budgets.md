@@ -61,7 +61,10 @@ providers:
   matches.
 - `cacheRead` and `cacheWrite` price prompt-cache tokens (Anthropic cache reads
   and writes, OpenAI cached input). They default to `input`.
-- A model is priced by the name in the request.
+- A model is priced by the name the allowlist checks: the request's model for
+  Anthropic and OpenAI, the model in the path for Gemini, the model ID for
+  Bedrock (`"*anthropic.claude-sonnet-*"` covers regional inference profiles
+  too), and the deployment's model for Azure OpenAI.
 
 :::caution[Unpriced models are refused under a cost budget]
 While a policy has `dailyCostBudget`, a call to a model with no price is
@@ -82,4 +85,6 @@ using the day's budget in minutes, add [rate limits](rate-limits.md).
 
 Provider URLs and how their keys are sent are in the gateway's registry
 (`gateway.config` in the chart). The keys themselves come from the gateway's
-credentials Secret. Details in [The gateway](gateway.md#configuring-providers-and-mcp-servers).
+credentials Secret; Bedrock and Azure OpenAI can use the gateway's cloud
+identity instead. Details in [The gateway](gateway.md#configuring-providers-and-mcp-servers)
+and [Provider kinds](gateway.md#provider-kinds).

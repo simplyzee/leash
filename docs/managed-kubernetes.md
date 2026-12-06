@@ -78,6 +78,10 @@ access until their policies are applied.
 For domain-name rules, run Cilium as the cluster's CNI. That isn't available on
 EKS Auto Mode.
 
+**Amazon Bedrock:** give the gateway's ServiceAccount an IAM role with IRSA or
+EKS Pod Identity, and it signs model calls itself. See
+[Provider kinds](gateway.md#provider-kinds).
+
 ## GKE
 
 **Dataplane V2**, which all Autopilot clusters use, always enforces
@@ -113,6 +117,9 @@ backend on its own.
 
 On Azure CNI powered by Cilium, `ipBlock` rules can't match pod or node IPs. Use
 `endpoints`, not `cidrs`, for anything inside the cluster.
+
+**Azure OpenAI:** the gateway can authenticate with Entra ID through Azure
+Workload Identity instead of a key. See [Provider kinds](gateway.md#provider-kinds).
 
 ## Everywhere
 

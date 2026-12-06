@@ -21,11 +21,13 @@ network rules and Vault roles. The **gateway** checks every model and MCP call.
 
 - Identifies the caller by its pod IP and the one AgentPolicy that selects it.
 - Checks the model against the allowlist and the day's token and cost budgets, then
-  forwards the call with the real provider key.
+  forwards the call with the real provider key, or for Bedrock and Azure
+  workload identity, the gateway's own cloud credentials.
 - Filters MCP tool lists, refuses denied tools and holds the ones that need a
   human, as `ToolApproval`s.
 - Replaces secrets in what MCP servers send back, before the agent sees them.
-- Meters tokens, and writes AgentRuns, audit lines and Prometheus metrics.
+- Meters tokens, and writes AgentRuns, audit lines and Prometheus metrics, and,
+  if [tracing](tracing.md) is on, OpenTelemetry spans.
 - Runs two replicas by default. Budgets and AgentRuns are shared through the API
   server, so any replica can serve any agent.
 

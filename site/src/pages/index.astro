@@ -4,6 +4,7 @@ import '@fontsource-variable/inter';
 import '@fontsource-variable/bricolage-grotesque';
 import '@fontsource-variable/jetbrains-mono';
 import '../styles/landing.css';
+import { SITE, software, sourceCode, website, film, faqPage, ld } from '../seo';
 
 const repo = 'https://github.com/simplyzee/leash';
 const title = 'Leash: guardrails for AI agents in Kubernetes';
@@ -26,6 +27,19 @@ try {
   // Offline builds keep the hand-written banner.
 }
 const banner = latest === highlight.tag ? highlight.text : `Leash ${latest} is out. See what's new`;
+
+// Short, answer-first questions, shown on the page and given to search and AI
+// answer engines as FAQPage data. Keep them true to docs/faq.md.
+const faqs = [
+  { q: 'What is Leash?', a: 'Leash is an open-source Kubernetes operator that puts guardrails on AI agents. It controls where agents can connect, which models they can use and how much they can spend, which MCP tools they can call, and which calls wait for a human. One switch freezes every agent at once.' },
+  { q: 'How does Leash work?', a: 'Two parts. The operator turns AgentPolicy and AgentIdentity resources into network policy (Cilium or standard NetworkPolicy) and HashiCorp Vault roles. The gateway sits between agents and their model providers and MCP servers: it holds the API keys, enforces model allowlists, budgets, rate limits and tool rules, holds risky calls for approval, and records every call.' },
+  { q: 'Do my agents need code changes?', a: "Only their base URL. Point the provider SDK at the Leash gateway and drop the API key: the gateway adds it, or for Amazon Bedrock signs the request with its own AWS role." },
+  { q: 'Which model providers does Leash support?', a: 'OpenAI, Anthropic, Google Gemini, Amazon Bedrock and Azure OpenAI, plus any API compatible with OpenAI or Anthropic.' },
+  { q: 'Do I need Cilium or Vault?', a: "No. Without Cilium, Leash uses standard NetworkPolicy, which can't match domain names; the policy's Degraded condition says which rules it couldn't enforce. Vault is only needed if you want Leash to give agents short-lived, scoped credentials." },
+  { q: 'Which Kubernetes versions and clouds does it run on?', a: 'Kubernetes 1.30 and later, including Amazon EKS, Google GKE, Azure AKS, kind and self-managed clusters.' },
+  { q: 'Is Leash ready for production?', a: "Yes. Leash 1.0 has a stable v1 API: through v1.x, changes are additive and defaults don't change. Releases are signed, with build provenance and SBOMs." },
+  { q: 'Is Leash free?', a: 'Yes. Leash is open source under the Apache-2.0 license.' },
+];
 
 const heroCmd = 'helm install leash oci://ghcr.io/simplyzee/charts/leash -n leash-system --create-namespace';
 
@@ -123,15 +137,39 @@ const audit = [
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
-    <link rel="canonical" href="https://leash.simplyzee.dev/" />
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+    <meta name="author" content="Zee McSparron" />
+    <link rel="canonical" href={`${SITE}/`} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <link rel="sitemap" href="/sitemap-index.xml" />
+    <link rel="alternate" type="text/plain" title="LLM-friendly docs" href="/llms.txt" />
     <meta name="theme-color" content="#ffffff" />
     <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Leash" />
+    <meta property="og:locale" content="en_GB" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
-    <meta property="og:url" content="https://leash.simplyzee.dev/" />
-    <meta property="og:image" content="https://leash.simplyzee.dev/og.png" />
+    <meta property="og:url" content={`${SITE}/`} />
+    <meta property="og:image" content={`${SITE}/og.png`} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Leash: put your AI agents on a leash. Guardrails for AI agents in Kubernetes." />
+    <meta property="og:video" content={`${SITE}/film/leash-1.0.mp4`} />
+    <meta property="og:video:type" content="video/mp4" />
+    <meta property="og:video:width" content="1920" />
+    <meta property="og:video:height" content="1080" />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={`${SITE}/og.png`} />
+    <meta name="twitter:image:alt" content="Leash: put your AI agents on a leash. Guardrails for AI agents in Kubernetes." />
+    <script type="application/ld+json" set:html={ld(software(latest))} />
+    <script type="application/ld+json" set:html={ld(sourceCode)} />
+    <script type="application/ld+json" set:html={ld(website)} />
+    <script type="application/ld+json" set:html={ld(film)} />
+    <script type="application/ld+json" set:html={ld(faqPage(faqs, `${SITE}/`))} />
     <script is:inline>document.documentElement.classList.add('js');</script>
   </head>
   <body>
@@ -509,7 +547,7 @@ const audit = [
         <div class="section-head-row" data-reveal>
           <div class="section-head">
             <p class="eyebrow">Roadmap</p>
-            <h2 class="h2" id="roadmap-title">Built in the open, headed for v1.0.</h2>
+            <h2 class="h2" id="roadmap-title">Built in the open. Now at v1.0.</h2>
           </div>
           <a class="more" href={`${repo}#roadmap`}>The roadmap and its issues →</a>
         </div>
@@ -517,11 +555,27 @@ const audit = [
           <ol>
             <li class="done"><span class="dot" aria-hidden="true"></span><span class="when">Shipped · v0.1 to v0.4</span><strong>The guardrails</strong><span>Egress, kill switch, gateway and budgets, approvals, Vault, audit, kubectl plugin, HA gateway.</span></li>
             <li class="done"><span class="dot" aria-hidden="true"></span><span class="when">Shipped · v0.5</span><strong>Adoption and trust</strong><span>This website and docs, Krew, signed releases and SBOMs, EKS, GKE and AKS.</span></li>
-            <li class="done"><span class="dot" aria-hidden="true"></span><span class="when">Shipped · v0.6 to v0.8</span><strong>Deeper guardrails</strong><span>Tool argument rules, rate limits, cost budgets, redaction, a security review and threat model, Vault tokens that end with their pod.</span></li>
-            <li class="done"><span class="dot" aria-hidden="true"></span><span class="when">Shipped · v0.9</span><strong>See it and use more models</strong><span>OpenTelemetry tracing, and Gemini, Bedrock and Azure OpenAI in the gateway.</span></li>
-            <li class="now"><span class="dot" aria-hidden="true"></span><span class="when">Next · v1.0</span><strong>Stable and fleet-wide</strong><span>A v1 API, cluster-wide policies and kill switch, a web UI, a multi-cluster fleet view.</span></li>
+            <li class="done"><span class="dot" aria-hidden="true"></span><span class="when">Shipped · v0.6 to v0.9</span><strong>Deeper guardrails</strong><span>Tool argument rules, rate limits, cost budgets, redaction, a threat model, OpenTelemetry tracing, and Gemini, Bedrock and Azure OpenAI.</span></li>
+            <li class="done"><span class="dot" aria-hidden="true"></span><span class="when">Shipped · v1.0</span><strong>Stable</strong><span>A v1 API with a compatibility promise, approvals enforced by default, storage that migrates itself.</span></li>
+            <li class="now"><span class="dot" aria-hidden="true"></span><span class="when">Next · v1.x</span><strong>Fleet-wide</strong><span>Cluster-wide policies and kill switch, a web UI, a multi-cluster fleet view.</span></li>
           </ol>
         </div>
+      </section>
+
+      <section class="wrap faq" id="faq" aria-labelledby="faq-title">
+        <div class="section-head" data-reveal>
+          <p class="eyebrow">Questions</p>
+          <h2 class="h2" id="faq-title">Leash, in short answers.</h2>
+        </div>
+        <div class="faq-list" data-reveal>
+          {faqs.map(({ q, a }, i) => (
+            <details open={i === 0}>
+              <summary><h3>{q}</h3></summary>
+              <p>{a}</p>
+            </details>
+          ))}
+        </div>
+        <a class="more" href="/docs/faq/">More answers in the docs →</a>
       </section>
 
       <section class="wrap join" aria-labelledby="join-title">

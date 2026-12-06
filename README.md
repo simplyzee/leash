@@ -304,14 +304,14 @@ replacing `plugins/leash.yaml` with the release's `kubectl-leash_<version>_krew.
 - [x] Warn when other network policies widen an agent's egress (`EgressWidened` condition)
 - [x] Security review before v1.0: a published threat model, static analysis, fuzzing and image scanning in CI ([#38](https://github.com/simplyzee/leash/issues/38))
 
-**Next, v0.9: see it and use more models**
+**v0.9: see it and use more models**
 
 - [x] OpenTelemetry tracing for gateway model and tool calls ([#58](https://github.com/simplyzee/leash/issues/58))
 - [x] Gateway providers: Google Gemini ([#59](https://github.com/simplyzee/leash/issues/59)), Amazon Bedrock ([#60](https://github.com/simplyzee/leash/issues/60)), Azure OpenAI deployments ([#61](https://github.com/simplyzee/leash/issues/61))
 - [ ] `kubectl leash version` and `-o json|yaml` ([#22](https://github.com/simplyzee/leash/issues/22), [#23](https://github.com/simplyzee/leash/issues/23))
 - [ ] Node-local DNS caches ([#25](https://github.com/simplyzee/leash/issues/25)) and tested on EKS, GKE and AKS ([#27](https://github.com/simplyzee/leash/issues/27))
 
-**Later, v1.0: stable and fleet-wide**
+**v1.0 (shipped) and next, v1.x: stable and fleet-wide**
 
 - [x] Promote the CRDs to `v1` ([design](design/0001-v1-api.md)) ([#62](https://github.com/simplyzee/leash/issues/62))
 - [ ] `ClusterAgentPolicy`: cluster-wide floors, defaults and kill switch ([#63](https://github.com/simplyzee/leash/issues/63))

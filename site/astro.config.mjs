@@ -5,6 +5,7 @@ import starlight from '@astrojs/starlight';
 import { fileURLToPath } from 'node:url';
 import { satteri } from '@astrojs/markdown-satteri';
 import { repoLinks } from './src/plugins/repo-links.mjs';
+import { sidebar } from './src/sidebar.mjs';
 
 // MDX pages in ../docs import Starlight's components, but packages resolve from
 // the importing file, and ../docs has no node_modules. Point them here.
@@ -37,51 +38,14 @@ export default defineConfig({
         '@fontsource-variable/jetbrains-mono',
         './src/styles/docs.css',
       ],
+      // Share images, structured data and per-page meta come from src/routeData.ts.
       head: [
-        { tag: 'meta', attrs: { property: 'og:image', content: 'https://leash.simplyzee.dev/og.png' } },
-        { tag: 'meta', attrs: { name: 'twitter:card', content: 'summary_large_image' } },
+        { tag: 'link', attrs: { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' } },
+        { tag: 'link', attrs: { rel: 'manifest', href: '/site.webmanifest' } },
+        { tag: 'link', attrs: { rel: 'alternate', type: 'text/plain', title: 'LLM-friendly docs', href: '/llms.txt' } },
       ],
-      sidebar: [
-        { label: 'Get started', items: [
-          { slug: 'docs' },
-          { slug: 'docs/quick-start' },
-          { slug: 'docs/install' },
-          { slug: 'docs/managed-kubernetes' },
-          { slug: 'docs/verify' },
-          { slug: 'docs/upgrading' },
-          { slug: 'docs/first-agent' },
-        ] },
-        { label: 'Concepts', items: [
-          { slug: 'docs/how-it-works' },
-          { slug: 'docs/agentpolicy' },
-          { slug: 'docs/agentidentity' },
-          { slug: 'docs/approvals-and-runs' },
-          { slug: 'docs/security-model' },
-        ] },
-        { label: 'Guides', items: [
-          { slug: 'docs/egress' },
-          { slug: 'docs/kill-switch' },
-          { slug: 'docs/models-and-budgets' },
-          { slug: 'docs/rate-limits' },
-          { slug: 'docs/mcp-and-approvals' },
-          { slug: 'docs/tool-rules' },
-          { slug: 'docs/redaction' },
-          { slug: 'docs/vault' },
-          { slug: 'docs/audit' },
-          { slug: 'docs/tracing' },
-          { slug: 'docs/kubectl-leash' },
-        ] },
-        { label: 'Reference', items: [
-          { slug: 'docs/gateway' },
-          { slug: 'docs/helm-values' },
-          { slug: 'docs/flags' },
-          { slug: 'docs/metrics-and-conditions' },
-        ] },
-        { label: 'Help', items: [
-          { slug: 'docs/troubleshooting' },
-          { slug: 'docs/faq' },
-        ] },
-      ],
+      sidebar,
+      routeMiddleware: './src/routeData.ts',
     }),
   ],
 });

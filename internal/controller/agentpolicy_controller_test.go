@@ -20,6 +20,7 @@ import (
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
+	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 
 	leashv1alpha1 "github.com/simplyzee/leash/api/v1alpha1"
 	"github.com/simplyzee/leash/internal/audit"
@@ -201,5 +202,56 @@ func TestReconcileInvalidPolicyReportsError(t *testing.T) {
 	err := c.Get(context.Background(), types.NamespacedName{Name: PolicyObjectName(policy), Namespace: policy.Namespace}, &networkingv1.NetworkPolicy{})
 	if !apierrors.IsNotFound(err) {
 		t.Fatalf("no policy should be generated for an invalid spec, got err=%v", err)
+	}
+}
+
+// The gateway writes status.usage while the operator reconciles. The operator's
+// status write must neither overwrite it nor fail on the newer resourceVersion.
+func TestReconcileKeepsGatewayStatus(t *testing.T) {
+	p := newPolicy(nil)
+	scheme := runtime.NewScheme()
+	if err := clientgoscheme.AddToScheme(scheme); err != nil {
+		t.Fatal(err)
+	}
+	if err := leashv1alpha1.AddToScheme(scheme); err != nil {
+		t.Fatal(err)
+	}
+	gatewayWrote := false
+	c := fake.NewClientBuilder().
+		WithScheme(scheme).
+		WithObjects(p).
+		WithStatusSubresource(&leashv1alpha1.AgentPolicy{}).
+		WithInterceptorFuncs(interceptor.Funcs{
+			Get: func(ctx context.Context, cl client.WithWatch, key client.ObjectKey, obj client.Object, opts ...client.GetOption) error {
+				if err := cl.Get(ctx, key, obj, opts...); err != nil {
+					return err
+				}
+				if _, ok := obj.(*leashv1alpha1.AgentPolicy); ok && !gatewayWrote {
+					// Just after the operator reads the policy, the gateway
+					// records usage.
+					gatewayWrote = true
+					cur := &leashv1alpha1.AgentPolicy{}
+					if err := cl.Get(ctx, key, cur); err != nil {
+						return err
+					}
+					patch := []byte(`{"status":{"usage":{"day":"2026-12-06","totalTokens":42}}}`)
+					return cl.Status().Patch(ctx, cur, client.RawPatch(types.MergePatchType, patch))
+				}
+				return nil
+			},
+		}).
+		Build()
+	r := &AgentPolicyReconciler{Client: c, Scheme: scheme, Recorder: record.NewFakeRecorder(20), Backend: &CiliumBackend{ClusterDomain: "cluster.local"}}
+
+	reconcileOnce(t, r, p)
+	got := getPolicy(t, c, p)
+	if !gatewayWrote {
+		t.Fatal("the simulated gateway write didn't happen")
+	}
+	if got.Status.Usage == nil || got.Status.Usage.TotalTokens != 42 {
+		t.Fatalf("the gateway's usage was lost: %+v", got.Status.Usage)
+	}
+	if got.Status.Phase != leashv1alpha1.PhaseEnforced {
+		t.Fatalf("the operator's status wasn't written: phase %q", got.Status.Phase)
 	}
 }

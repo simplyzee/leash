@@ -120,12 +120,14 @@ type MCPPolicy struct {
 	// ApprovalTimeout is how long a tool call waits for a human decision before it
 	// is refused. Between 30s and 1h; defaults to 5m.
 	// +optional
+	// +kubebuilder:default="5m"
 	// +kubebuilder:validation:XValidation:rule="duration(self) >= duration('30s') && duration(self) <= duration('1h')",message="approvalTimeout must be between 30s and 1h"
 	ApprovalTimeout *metav1.Duration `json:"approvalTimeout,omitempty"`
 
 	// Redaction removes secrets from what MCP servers send back, before the
 	// agents see it. On by default, with the default detectors.
 	// +optional
+	// +kubebuilder:default={}
 	Redaction *Redaction `json:"redaction,omitempty"`
 }
 
@@ -144,15 +146,18 @@ const (
 type Redaction struct {
 	// Enabled turns redaction on or off. Defaults to true.
 	// +optional
+	// +kubebuilder:default=true
 	Enabled *bool `json:"enabled,omitempty"`
 
 	// Action is Replace (the default) or Block.
 	// +optional
+	// +kubebuilder:default=Replace
 	Action RedactionAction `json:"action,omitempty"`
 
 	// Detectors are the built-in detectors to use, by name. "default" means
 	// every detector that's on by default. Defaults to ["default"].
 	// +optional
+	// +kubebuilder:default={"default"}
 	// +listType=set
 	// +kubebuilder:validation:MaxItems=32
 	Detectors []string `json:"detectors,omitempty"`
@@ -387,6 +392,7 @@ type FQDNRule struct {
 
 	// Ports allowed (TCP). Defaults to 443.
 	// +optional
+	// +kubebuilder:default={443}
 	// +listType=atomic
 	// +kubebuilder:validation:items:Minimum=1
 	// +kubebuilder:validation:items:Maximum=65535
@@ -439,11 +445,13 @@ type CIDRRule struct {
 type DNSServer struct {
 	// Namespace the DNS pods run in. Defaults to kube-system.
 	// +optional
+	// +kubebuilder:default=kube-system
 	// +kubebuilder:validation:MaxLength=63
 	Namespace string `json:"namespace,omitempty"`
 
 	// MatchLabels selects the DNS pods. Defaults to k8s-app=kube-dns.
 	// +optional
+	// +kubebuilder:default={"k8s-app":"kube-dns"}
 	MatchLabels map[string]string `json:"matchLabels,omitempty"`
 }
 
@@ -476,7 +484,8 @@ type AgentPolicyStatus struct {
 	// +optional
 	FrozenAt *metav1.Time `json:"frozenAt,omitempty"`
 
-	// Usage is today's model token usage, written by the Leash gateway.
+	// Usage is today's model token usage. Written by the Leash gateway; the
+	// operator writes every other status field.
 	// +optional
 	Usage *TokenUsage `json:"usage,omitempty"`
 

@@ -43,9 +43,10 @@ func IndexPodIPs(obj client.Object) []string {
 
 // Caller is the agent behind a request.
 type Caller struct {
-	Pod    types.NamespacedName
-	PodUID types.UID
-	Policy *leashv1alpha1.AgentPolicy
+	Pod            types.NamespacedName
+	PodUID         types.UID
+	ServiceAccount string
+	Policy         *leashv1alpha1.AgentPolicy
 }
 
 // CallerError means the request could not be tied to exactly one agent and policy.
@@ -105,7 +106,7 @@ func (r *KubeResolver) Resolve(ctx context.Context, ip string) (*Caller, error) 
 	case 0:
 		return nil, &CallerError{fmt.Sprintf("pod %s is not selected by any AgentPolicy", key)}
 	case 1:
-		return &Caller{Pod: key, PodUID: pod.UID, Policy: matched[0]}, nil
+		return &Caller{Pod: key, PodUID: pod.UID, ServiceAccount: podServiceAccount(&pod), Policy: matched[0]}, nil
 	default:
 		names := make([]string, 0, len(matched))
 		for _, p := range matched {
@@ -115,4 +116,12 @@ func (r *KubeResolver) Resolve(ctx context.Context, ip string) (*Caller, error) 
 		return nil, &CallerError{fmt.Sprintf("pod %s is selected by %d AgentPolicies (%s); the gateway needs exactly one",
 			key, len(matched), strings.Join(names, ", "))}
 	}
+}
+
+// podServiceAccount is the pod's ServiceAccount; an empty name means default.
+func podServiceAccount(pod *corev1.Pod) string {
+	if pod.Spec.ServiceAccountName == "" {
+		return "default"
+	}
+	return pod.Spec.ServiceAccountName
 }

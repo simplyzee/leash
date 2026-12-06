@@ -26,6 +26,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
+	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/record"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -39,8 +40,9 @@ import (
 const ns = "leash-envtest"
 
 var (
-	k8s    client.Client
-	scheme = runtime.NewScheme()
+	k8s     client.Client
+	restCfg *rest.Config
+	scheme  = runtime.NewScheme()
 )
 
 func TestMain(m *testing.M) {
@@ -58,6 +60,7 @@ func TestMain(m *testing.M) {
 	if err != nil {
 		panic(err)
 	}
+	restCfg = cfg
 	k8s, err = client.New(cfg, client.Options{Scheme: scheme})
 	if err != nil {
 		panic(err)
@@ -220,7 +223,7 @@ func TestToolApprovalDecisionIsFinal(t *testing.T) {
 	} {
 		get()
 		change()
-		if err := k8s.Update(ctx, cur); err == nil || !strings.Contains(err.Error(), "only decision and reason can be changed") {
+		if err := k8s.Update(ctx, cur); err == nil || !strings.Contains(err.Error(), "only decision, reason, decidedBy and decidedAt can be changed") {
 			t.Fatalf("changing %s must be refused, got %v", field, err)
 		}
 	}

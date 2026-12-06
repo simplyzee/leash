@@ -65,12 +65,14 @@ type Event struct {
 	Policy    string    `json:"policy,omitempty"`
 	Pod       string    `json:"pod,omitempty"`
 	PodUID    string    `json:"pod_uid,omitempty"`
-	Provider  string    `json:"provider,omitempty"`
-	Model     string    `json:"model,omitempty"`
-	Server    string    `json:"server,omitempty"`
-	Tool      string    `json:"tool,omitempty"`
-	Rule      string    `json:"rule,omitempty"`  // the AgentPolicy tool rule that decided, if any
-	Limit     string    `json:"limit,omitempty"` // the spec.rateLimits field that was reached
+	// ServiceAccount is the agent pod's ServiceAccount.
+	ServiceAccount string `json:"service_account,omitempty"`
+	Provider       string `json:"provider,omitempty"`
+	Model          string `json:"model,omitempty"`
+	Server         string `json:"server,omitempty"`
+	Tool           string `json:"tool,omitempty"`
+	Rule           string `json:"rule,omitempty"`  // the AgentPolicy tool rule that decided, if any
+	Limit          string `json:"limit,omitempty"` // the spec.rateLimits field that was reached
 	// Suppressed counts the same refusals left out of the log since the last
 	// line for this policy and limit.
 	Suppressed int `json:"suppressed,omitempty"`

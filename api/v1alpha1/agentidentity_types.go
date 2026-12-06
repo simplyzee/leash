@@ -21,6 +21,11 @@ const ConditionUnguardedPods = "UnguardedPods"
 // as this identity.
 const ConditionPodsWithoutIdentity = "PodsWithoutIdentity"
 
+// ConditionPolicyLinked is True when spec.policyRef names an AgentPolicy that
+// exists. Without one, freezing a policy doesn't reach the identity, and its
+// pods aren't checked for the policy's guardrails.
+const ConditionPolicyLinked = "PolicyLinked"
+
 // AgentIdentitySpec gives agents a ServiceAccount and short-lived Vault credentials.
 type AgentIdentitySpec struct {
 	// ServiceAccountName the agents run as. Leash creates it if it doesn't exist,

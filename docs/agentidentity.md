@@ -46,7 +46,14 @@ tokens are also revoked when the pod exits.
 
 ## Warnings
 
-The identity also checks the pods around it:
+The identity reports when it isn't tied to a policy:
+
+- **`PolicyLinked`** is False when `policyRef` isn't set (`NoPolicyRef`) or
+  names an AgentPolicy that doesn't exist (`PolicyNotFound`). Freezing a policy
+  doesn't reach an unlinked identity, and nothing checks its pods for
+  guardrails. A warning event says so when it happens.
+
+It also checks the pods around it:
 
 - **`UnguardedPods`:** pods run as its ServiceAccount without being selected by
   its AgentPolicy. They could read its Vault secrets with no egress allowlist

@@ -7,6 +7,7 @@ package cli
 import (
 	"bytes"
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -92,7 +93,8 @@ func newEnv(t *testing.T, objs ...client.Object) (*Env, *bytes.Buffer) {
 	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(objs...).
 		WithStatusSubresource(&leashv1alpha1.AgentPolicy{}, &leashv1alpha1.AgentRun{}).Build()
 	out := &bytes.Buffer{}
-	return &Env{Client: c, Namespace: "agents", Out: out, Now: func() time.Time { return now }, PollInterval: time.Millisecond}, out
+	return &Env{Client: c, Namespace: "agents", Out: out, Now: func() time.Time { return now }, PollInterval: time.Millisecond,
+		WhoAmI: func(context.Context) (string, error) { return "alice@example.com", nil }}, out
 }
 
 func mustRun(t *testing.T, env *Env, cmd string, args ...string) string {
@@ -178,7 +180,8 @@ func TestApproveAndDeny(t *testing.T) {
 	if err := env.Client.Get(context.Background(), types.NamespacedName{Namespace: "agents", Name: "merge-pull-request-x7k2p"}, a); err != nil {
 		t.Fatal(err)
 	}
-	if a.Spec.Decision != "Approved" || !strings.Contains(a.Spec.Reason, "via kubectl leash") {
+	if a.Spec.Decision != "Approved" || a.Spec.Reason != "approved by alice@example.com via kubectl leash" ||
+		a.Spec.DecidedBy != "alice@example.com" || a.Spec.DecidedAt == nil || !a.Spec.DecidedAt.Time.Equal(env.Now().UTC().Truncate(time.Second)) {
 		t.Fatalf("spec = %+v", a.Spec)
 	}
 
@@ -289,5 +292,19 @@ func TestTokensWithCost(t *testing.T) {
 	}
 	if got, want := tokens(p, "2026-12-05"), "0"; got != want {
 		t.Errorf("new day: %q, want %q", got, want)
+	}
+}
+
+func TestDecideNeedsAUserName(t *testing.T) {
+	env, _ := newEnv(t, fixtures()...)
+	env.WhoAmI = func(context.Context) (string, error) { return "", errors.New("SelfSubjectReview is not allowed") }
+	err := Run(context.Background(), env, "approve", []string{"merge-pull-request-x7k2p"})
+	if err == nil || !strings.Contains(err.Error(), "decidedBy") {
+		t.Fatalf("approve without a user name: %v", err)
+	}
+	a := &leashv1alpha1.ToolApproval{}
+	_ = env.Client.Get(context.Background(), types.NamespacedName{Namespace: "agents", Name: "merge-pull-request-x7k2p"}, a)
+	if a.Spec.Decision != "" {
+		t.Fatal("decided without a decidedBy")
 	}
 }

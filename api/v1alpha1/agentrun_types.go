@@ -87,6 +87,17 @@ type AgentRunStatus struct {
 	// +optional
 	EndedAt *metav1.Time `json:"endedAt,omitempty"`
 
+	// ServiceAccount is the agent pod's ServiceAccount.
+	// +optional
+	// +kubebuilder:validation:MaxLength=253
+	ServiceAccount string `json:"serviceAccount,omitempty"`
+
+	// LastTraceID is the trace of the run's latest gateway request, when the
+	// gateway's tracing is on.
+	// +optional
+	// +kubebuilder:validation:MaxLength=32
+	LastTraceID string `json:"lastTraceID,omitempty"`
+
 	// Tokens used by model calls.
 	// +optional
 	Tokens TokenCounts `json:"tokens,omitempty"`

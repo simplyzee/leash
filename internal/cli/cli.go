@@ -13,13 +13,13 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"os/user"
 	"sort"
 	"strconv"
 	"strings"
 	"text/tabwriter"
 	"time"
 
+	authenticationv1 "k8s.io/api/authentication/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -42,6 +42,9 @@ type Env struct {
 	Now       func() time.Time
 	// PollInterval for --wait; 1s if zero.
 	PollInterval time.Duration
+	// WhoAmI is the Kubernetes user name, recorded as a ToolApproval's
+	// decidedBy. By default, asked of the API server (a SelfSubjectReview).
+	WhoAmI func(ctx context.Context) (string, error)
 }
 
 // UsageError is a mistake in the command line.
@@ -399,11 +402,17 @@ func (env *Env) decide(ctx context.Context, args []string, decision string) erro
 	if !env.isPending(a) {
 		return fmt.Errorf("%s has expired: the agent's call was already refused", key.Name)
 	}
+	who, err := env.whoAmI(ctx)
+	if err != nil {
+		return fmt.Errorf("finding your Kubernetes user name for decidedBy: %w", err)
+	}
 	r := *reason
 	if r == "" {
-		r = fmt.Sprintf("%s by %s via kubectl leash", strings.ToLower(decision), whoami())
+		r = fmt.Sprintf("%s by %s via kubectl leash", strings.ToLower(decision), who)
 	}
-	patch, _ := json.Marshal(map[string]interface{}{"spec": map[string]string{"decision": decision, "reason": r}})
+	now := metav1.NewTime(env.Now().UTC().Truncate(time.Second))
+	patch, _ := json.Marshal(map[string]interface{}{"spec": map[string]interface{}{
+		"decision": decision, "reason": r, "decidedBy": who, "decidedAt": now}})
 	if err := env.Client.Patch(ctx, a, client.RawPatch(types.MergePatchType, patch)); err != nil {
 		return err
 	}
@@ -411,11 +420,20 @@ func (env *Env) decide(ctx context.Context, args []string, decision string) erro
 	return nil
 }
 
-func whoami() string {
-	if u, err := user.Current(); err == nil && u.Username != "" {
-		return u.Username
+// whoAmI is the user name the API server knows the caller by, so decidedBy
+// matches what Leash's admission policy checks.
+func (env *Env) whoAmI(ctx context.Context) (string, error) {
+	if env.WhoAmI != nil {
+		return env.WhoAmI(ctx)
 	}
-	return "a human"
+	review := &authenticationv1.SelfSubjectReview{}
+	if err := env.Client.Create(ctx, review); err != nil {
+		return "", err
+	}
+	if review.Status.UserInfo.Username == "" {
+		return "", errors.New("the API server returned no user name")
+	}
+	return review.Status.UserInfo.Username, nil
 }
 
 // ---- freeze ----

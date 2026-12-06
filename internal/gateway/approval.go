@@ -82,7 +82,8 @@ func (a *KubeApprover) Approve(ctx context.Context, req ApprovalRequest) (bool, 
 		poll = 2 * time.Second
 	}
 	args := string(req.Arguments)
-	if len(args) > maxApprovalArguments {
+	truncated := len(args) > maxApprovalArguments
+	if truncated {
 		args = args[:maxApprovalArguments] + "…(truncated)"
 	}
 	expires := metav1.NewTime(time.Now().Add(timeout))
@@ -98,13 +99,16 @@ func (a *KubeApprover) Approve(ctx context.Context, req ApprovalRequest) (bool, 
 			},
 		},
 		Spec: leashv1alpha1.ToolApprovalSpec{
-			Policy:    req.Caller.Policy.Name,
-			Pod:       req.Caller.Pod.Name,
-			Server:    req.Server,
-			Tool:      req.Tool,
-			Arguments: args,
-			Rule:      req.Rule,
-			ExpiresAt: &expires,
+			Policy:             req.Caller.Policy.Name,
+			Pod:                req.Caller.Pod.Name,
+			PodUID:             string(req.Caller.PodUID),
+			ServiceAccount:     req.Caller.ServiceAccount,
+			Server:             req.Server,
+			Tool:               req.Tool,
+			Arguments:          args,
+			ArgumentsTruncated: truncated,
+			Rule:               req.Rule,
+			ExpiresAt:          &expires,
 		},
 	}
 	if err := a.Client.Create(ctx, ta); err != nil {

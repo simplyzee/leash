@@ -157,8 +157,29 @@ PY
   kill $PF_PID 2>/dev/null || true
   approved_in_slack() { [[ $(kubectl -n agents get toolapproval "$TAP" -o jsonpath='{.spec.reason}') == *"@demo (U0DEMO) in Slack"* ]]; }
   eventually 20 "the Slack click approved $TAP" approved_in_slack
+  decided_by=$(kubectl -n agents get toolapproval "$TAP" -o jsonpath='{.spec.decidedBy}')
+  if [[ $decided_by == slack:U0DEMO ]]; then pass "the ToolApproval records who decided: $decided_by"; else fail "decidedBy = '$decided_by'"; fi
 fi
 wait "$MERGE_PID"
+if kubectl get validatingadmissionpolicy leash-toolapproval-decisions >/dev/null 2>&1; then
+  say "Leash's admission policy checks who decides: a decision must name the user making it."
+  kubectl -n agents create -f - >/dev/null <<'YAML'
+apiVersion: leash.simplyzee.dev/v1alpha1
+kind: ToolApproval
+metadata: {name: policy-check}
+spec: {policy: claude-agent, pod: claude-agent-0, serviceAccount: claude-agent, server: github, tool: merge_pull_request}
+YAML
+  show "kubectl patch toolapproval policy-check -p '{\"spec\":{\"decision\":\"Approved\",\"decidedBy\":\"someone-else\"}}'"
+  if out=$(kubectl -n agents patch toolapproval policy-check --type merge \
+      -p '{"spec":{"decision":"Approved","decidedBy":"someone-else"}}' 2>&1); then
+    fail "a decision in someone else's name was accepted"
+  elif [[ $out == *"must be your user name"* ]]; then
+    pass "a decision in someone else's name is refused"
+  else
+    fail "unexpected refusal: $out"
+  fi
+  kubectl -n agents delete toolapproval policy-check --ignore-not-found >/dev/null
+fi
 if grep -q 'mock: called merge_pull_request' "$TMP/merge.out" 2>/dev/null; then
   pass "approved call went through"
 else

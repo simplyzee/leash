@@ -93,6 +93,12 @@ func (r *RunRecorder) Record(e audit.Event) {
 	s.dirty = true
 	s.seen = ts
 	st := &s.status
+	if e.ServiceAccount != "" {
+		st.ServiceAccount = e.ServiceAccount
+	}
+	if e.TraceID != "" {
+		st.LastTraceID = e.TraceID
+	}
 	if st.StartedAt == nil {
 		st.StartedAt = &t
 	}
@@ -210,6 +216,12 @@ func MergeRunStatus(stored, delta leashv1alpha1.AgentRunStatus) leashv1alpha1.Ag
 	}
 	if d := delta.LastDenial; d != nil && (out.LastDenial == nil || !d.Time.Before(&out.LastDenial.Time)) {
 		out.LastDenial = d.DeepCopy()
+	}
+	if delta.ServiceAccount != "" {
+		out.ServiceAccount = delta.ServiceAccount
+	}
+	if delta.LastTraceID != "" {
+		out.LastTraceID = delta.LastTraceID
 	}
 	out.Tokens.Input = money.Sum(out.Tokens.Input, delta.Tokens.Input)
 	out.Tokens.Output = money.Sum(out.Tokens.Output, delta.Tokens.Output)
@@ -414,6 +426,12 @@ func (k *KubeRunStore) Add(ctx context.Context, delta *leashv1alpha1.AgentRun) e
 			"models":     st.Models,
 			"tools":      st.Tools,
 			"lastDenial": st.LastDenial,
+		}
+		if st.ServiceAccount != "" {
+			status["serviceAccount"] = st.ServiceAccount
+		}
+		if st.LastTraceID != "" {
+			status["lastTraceID"] = st.LastTraceID
 		}
 		if run.Status.Phase == "" {
 			status["phase"] = leashv1alpha1.RunRunning

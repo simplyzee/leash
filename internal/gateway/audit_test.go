@@ -172,8 +172,8 @@ func TestRunRecorderCountsAndFlushes(t *testing.T) {
 	store := &memRunStore{}
 	r := NewRunRecorder(store)
 	r.now = func() time.Time { return time.Date(2026, 11, 28, 12, 5, 0, 0, time.UTC) }
-	sonnet := func(e *audit.Event) { e.Model = "claude-sonnet-4-5" }
-	r.Record(ev(audit.ActionModelCall, audit.Allowed, sonnet))
+	sonnet := func(e *audit.Event) { e.Model = "claude-sonnet-4-5"; e.ServiceAccount = "claude-agent" }
+	r.Record(ev(audit.ActionModelCall, audit.Allowed, func(e *audit.Event) { sonnet(e); e.TraceID = "trace-1" }))
 	r.Record(ev(audit.ActionModelUsage, "", func(e *audit.Event) { sonnet(e); e.InputTokens, e.OutputTokens = 30, 10 }))
 	r.Record(ev(audit.ActionModelCall, audit.BudgetExhausted, sonnet))
 	r.Record(ev(audit.ActionMCPCall, audit.Denied, func(e *audit.Event) { e.Server, e.Tool, e.Reason = "github", "delete_repo", "denied" }))
@@ -208,6 +208,9 @@ func TestRunRecorderCountsAndFlushes(t *testing.T) {
 	}
 	if st.LastDenial == nil || st.LastDenial.Kind != "mcp" || st.LastDenial.Target != "github/delete_repo" {
 		t.Fatalf("lastDenial = %+v", st.LastDenial)
+	}
+	if st.ServiceAccount != "claude-agent" || st.LastTraceID != "trace-1" {
+		t.Fatalf("serviceAccount %q, lastTraceID %q", st.ServiceAccount, st.LastTraceID)
 	}
 
 	// Nothing new: no write. A failed write is kept for the next flush.

@@ -66,6 +66,7 @@ type ToolUsage struct {
 type Denial struct {
 	Time metav1.Time `json:"time"`
 	// Kind is model or mcp.
+	// +kubebuilder:validation:Enum=model;mcp
 	Kind string `json:"kind"`
 	// Target is the model, or server/tool.
 	Target string `json:"target,omitempty"`

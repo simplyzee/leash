@@ -85,6 +85,8 @@ type ModelPolicy struct {
 	// +listType=atomic
 	// +kubebuilder:validation:MinItems=1
 	// +kubebuilder:validation:MaxItems=64
+	// +kubebuilder:validation:items:MinLength=1
+	// +kubebuilder:validation:items:MaxLength=256
 	Allow []string `json:"allow"`
 
 	// DailyTokenBudget caps input plus output tokens per UTC day, shared by every
@@ -185,24 +187,31 @@ type MCPServerRule struct {
 	// Name of the server in the gateway's MCP server registry.
 	// +required
 	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=63
 	Name string `json:"name"`
 
 	// AllowTools lists the tools (with * globs) the agents may call. If empty,
 	// every tool that is not denied is allowed.
 	// +optional
 	// +listType=atomic
+	// +kubebuilder:validation:MaxItems=128
+	// +kubebuilder:validation:items:MaxLength=256
 	AllowTools []string `json:"allowTools,omitempty"`
 
 	// DenyTools lists tools (with * globs) that are always refused. Denied tools
 	// are also hidden from tools/list.
 	// +optional
 	// +listType=atomic
+	// +kubebuilder:validation:MaxItems=128
+	// +kubebuilder:validation:items:MaxLength=256
 	DenyTools []string `json:"denyTools,omitempty"`
 
 	// RequireApproval lists tools (with * globs) that need a human to approve each
 	// call, through a ToolApproval resource.
 	// +optional
 	// +listType=atomic
+	// +kubebuilder:validation:MaxItems=128
+	// +kubebuilder:validation:items:MaxLength=256
 	RequireApproval []string `json:"requireApproval,omitempty"`
 
 	// ToolRules check each call's arguments. They only ever make the rules above
@@ -270,6 +279,8 @@ type ToolRule struct {
 	// Tools are the tool names (with * globs) the rule applies to.
 	// +required
 	// +kubebuilder:validation:MinItems=1
+	// +kubebuilder:validation:MaxItems=128
+	// +kubebuilder:validation:items:MaxLength=256
 	// +listType=atomic
 	Tools []string `json:"tools"`
 
@@ -363,12 +374,14 @@ type EgressSpec struct {
 type FQDNRule struct {
 	// MatchName is an exact DNS name, for example api.anthropic.com.
 	// +optional
+	// +kubebuilder:validation:MaxLength=253
 	// +kubebuilder:validation:Pattern=`^[-a-zA-Z0-9_.]+$`
 	MatchName string `json:"matchName,omitempty"`
 
 	// MatchPattern is a DNS name with wildcards, for example *.githubusercontent.com.
 	// In Cilium, * matches within a single DNS label.
 	// +optional
+	// +kubebuilder:validation:MaxLength=253
 	// +kubebuilder:validation:Pattern=`^[-a-zA-Z0-9_.*]+$`
 	MatchPattern string `json:"matchPattern,omitempty"`
 
@@ -384,6 +397,7 @@ type FQDNRule struct {
 type EndpointRule struct {
 	// Namespace of the target pods. Defaults to the policy's namespace.
 	// +optional
+	// +kubebuilder:validation:MaxLength=63
 	Namespace string `json:"namespace,omitempty"`
 
 	// Selector selects the target pods within Namespace.
@@ -403,11 +417,14 @@ type CIDRRule struct {
 	// CIDR to allow, for example 160.79.104.0/23.
 	// +required
 	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=64
 	CIDR string `json:"cidr"`
 
 	// Except lists sub-ranges of CIDR to keep blocked.
 	// +optional
 	// +listType=atomic
+	// +kubebuilder:validation:MaxItems=32
+	// +kubebuilder:validation:items:MaxLength=64
 	Except []string `json:"except,omitempty"`
 
 	// Ports allowed (TCP). Empty means all ports.
@@ -422,6 +439,7 @@ type CIDRRule struct {
 type DNSServer struct {
 	// Namespace the DNS pods run in. Defaults to kube-system.
 	// +optional
+	// +kubebuilder:validation:MaxLength=63
 	Namespace string `json:"namespace,omitempty"`
 
 	// MatchLabels selects the DNS pods. Defaults to k8s-app=kube-dns.
@@ -467,7 +485,7 @@ type AgentPolicyStatus struct {
 	// +optional
 	RateLimited *RateLimitedStatus `json:"rateLimited,omitempty"`
 
-	// Conditions: Ready and Degraded.
+	// Conditions: Ready, Degraded and EgressWidened.
 	// +optional
 	// +listType=map
 	// +listMapKey=type

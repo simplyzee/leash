@@ -13,6 +13,7 @@ package envtest
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -131,6 +132,23 @@ func TestAgentPolicyValidation(t *testing.T) {
 		{"mcp server listed twice", func(p *leashv1alpha1.AgentPolicy) {
 			p.Spec.MCP = &leashv1alpha1.MCPPolicy{Servers: []leashv1alpha1.MCPServerRule{{Name: "github"}, {Name: "github"}}}
 		}, "Duplicate value"},
+		{"too many denied tools", func(p *leashv1alpha1.AgentPolicy) {
+			p.Spec.MCP = &leashv1alpha1.MCPPolicy{Servers: []leashv1alpha1.MCPServerRule{{Name: "github", DenyTools: make([]string, 129)}}}
+			for i := range p.Spec.MCP.Servers[0].DenyTools {
+				p.Spec.MCP.Servers[0].DenyTools[i] = fmt.Sprintf("tool_%d", i)
+			}
+		}, "denyTools"},
+		{"mcp server name too long", func(p *leashv1alpha1.AgentPolicy) {
+			p.Spec.MCP = &leashv1alpha1.MCPPolicy{Servers: []leashv1alpha1.MCPServerRule{{Name: strings.Repeat("g", 64)}}}
+		}, "name"},
+		{"too many cidr exceptions", func(p *leashv1alpha1.AgentPolicy) {
+			except := make([]string, 33)
+			for i := range except {
+				except[i] = fmt.Sprintf("10.0.%d.0/24", i)
+			}
+			p.Spec.Egress.CIDRs = []leashv1alpha1.CIDRRule{{CIDR: "10.0.0.0/8", Except: except}}
+		}, "except"},
+		{"empty model name", func(p *leashv1alpha1.AgentPolicy) { p.Spec.Models.Allow = []string{""} }, "allow"},
 	}
 	for i, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -186,17 +204,31 @@ func TestToolApprovalDecisionIsFinal(t *testing.T) {
 	ctx := context.Background()
 	ta := &leashv1alpha1.ToolApproval{
 		ObjectMeta: metav1.ObjectMeta{Name: "merge-pr", Namespace: ns},
-		Spec:       leashv1alpha1.ToolApprovalSpec{Policy: "agent", Pod: "agent-0", Server: "github", Tool: "merge_pull_request"},
+		Spec: leashv1alpha1.ToolApprovalSpec{Policy: "agent", Pod: "agent-0", Server: "github", Tool: "merge_pull_request",
+			Arguments: `{"repo":"leash","pr":42}`},
 	}
 	expectCreate(t, ta, "")
 
 	cur := &leashv1alpha1.ToolApproval{}
 	get := func() { t.Helper(); _ = k8s.Get(ctx, client.ObjectKeyFromObject(ta), cur) }
 
+	for field, change := range map[string]func(){
+		"tool":      func() { cur.Spec.Tool = "delete_repo" },
+		"arguments": func() { cur.Spec.Arguments = `{"repo":"other"}` },
+		"rule":      func() { cur.Spec.Rule = "some-rule" },
+		"expiresAt": func() { later := metav1.NewTime(time.Now().Add(time.Hour)); cur.Spec.ExpiresAt = &later },
+	} {
+		get()
+		change()
+		if err := k8s.Update(ctx, cur); err == nil || !strings.Contains(err.Error(), "only decision and reason can be changed") {
+			t.Fatalf("changing %s must be refused, got %v", field, err)
+		}
+	}
+
 	get()
-	cur.Spec.Tool = "delete_repo"
-	if err := k8s.Update(ctx, cur); err == nil || !strings.Contains(err.Error(), "only decision can be changed") {
-		t.Fatalf("changing the tool must be refused, got %v", err)
+	cur.Spec.Reason = "looked at the diff"
+	if err := k8s.Update(ctx, cur); err != nil {
+		t.Fatalf("adding a reason: %v", err)
 	}
 
 	get()
@@ -309,6 +341,16 @@ func TestAgentRunAgainstAPIServer(t *testing.T) {
 	got.Spec.Policy = "other"
 	if err := k8s.Update(ctx, got); err == nil || !strings.Contains(err.Error(), "spec is immutable") {
 		t.Fatalf("want spec immutable, got %v", err)
+	}
+
+	// A denial's kind is model or mcp.
+	if err := k8s.Get(ctx, types.NamespacedName{Namespace: ns, Name: "agent-0"}, got); err != nil {
+		t.Fatal(err)
+	}
+	bad := got.DeepCopy()
+	bad.Status.LastDenial.Kind = "other"
+	if err := k8s.Status().Update(ctx, bad); err == nil || !strings.Contains(err.Error(), "kind") {
+		t.Fatalf("want an invalid denial kind refused, got %v", err)
 	}
 
 	// No pod named agent-0 exists: the operator completes the run.

@@ -47,6 +47,7 @@ type PolicyReference struct {
 	// Name of the AgentPolicy.
 	// +required
 	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=253
 	Name string `json:"name"`
 }
 
@@ -87,6 +88,7 @@ type VaultSpec struct {
 	// +listType=atomic
 	// +kubebuilder:validation:MinItems=1
 	// +kubebuilder:validation:MaxItems=32
+	// +kubebuilder:validation:items:MaxLength=256
 	// +kubebuilder:validation:items:Pattern=`^[A-Za-z0-9_\-.]+/[A-Za-z0-9_\-./+*]*$`
 	// +kubebuilder:validation:XValidation:rule="self.all(p, !p.startsWith('sys/') && !p.startsWith('auth/') && !p.startsWith('identity/'))",message="sys/, auth/ and identity/ paths are not allowed"
 	SecretPaths []string `json:"secretPaths"`

@@ -106,7 +106,7 @@ func (r *KubeResolver) Resolve(ctx context.Context, ip string) (*Caller, error) 
 	case 0:
 		return nil, &CallerError{fmt.Sprintf("pod %s is not selected by any AgentPolicy", key)}
 	case 1:
-		return &Caller{Pod: key, PodUID: pod.UID, ServiceAccount: podServiceAccount(pod), Policy: matched[0]}, nil
+		return &Caller{Pod: key, PodUID: pod.UID, ServiceAccount: podServiceAccount(&pod), Policy: matched[0]}, nil
 	default:
 		names := make([]string, 0, len(matched))
 		for _, p := range matched {

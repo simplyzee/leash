@@ -105,7 +105,7 @@ const termLines = term.map((l) => {
   return { ...l, style };
 });
 
-const works = ['Kubernetes', 'Cilium', 'HashiCorp Vault', 'Anthropic', 'OpenAI', 'Model Context Protocol', 'Slack', 'Prometheus', 'Grafana', 'Loki', 'Helm', 'Krew'];
+const works = ['Kubernetes', 'Cilium', 'HashiCorp Vault', 'Anthropic', 'OpenAI', 'Google Gemini', 'Amazon Bedrock', 'Azure OpenAI', 'Model Context Protocol', 'Slack', 'Prometheus', 'Grafana', 'Loki', 'OpenTelemetry', 'Helm', 'Krew'];
 
 const audit = [
   ['c-green', 'allowed', 'model.call claude-sonnet'],
@@ -501,8 +501,8 @@ const audit = [
             <li class="done"><span class="dot" aria-hidden="true"></span><span class="when">Shipped · v0.1 to v0.4</span><strong>The guardrails</strong><span>Egress, kill switch, gateway and budgets, approvals, Vault, audit, kubectl plugin, HA gateway.</span></li>
             <li class="done"><span class="dot" aria-hidden="true"></span><span class="when">Shipped · v0.5</span><strong>Adoption and trust</strong><span>This website and docs, Krew, signed releases and SBOMs, EKS, GKE and AKS.</span></li>
             <li class="done"><span class="dot" aria-hidden="true"></span><span class="when">Shipped · v0.6 to v0.8</span><strong>Deeper guardrails</strong><span>Tool argument rules, rate limits, cost budgets, redaction, a security review and threat model, Vault tokens that end with their pod.</span></li>
-            <li class="now"><span class="dot" aria-hidden="true"></span><span class="when">Now · v0.9</span><strong>See it and use more models</strong><span>OpenTelemetry tracing, Gemini, Bedrock and Azure OpenAI in the gateway, node-local DNS caches.</span></li>
-            <li><span class="dot" aria-hidden="true"></span><span class="when">Later · v1.0</span><strong>Stable and fleet-wide</strong><span>A v1 API, cluster-wide policies and kill switch, a web UI, a multi-cluster fleet view.</span></li>
+            <li class="done"><span class="dot" aria-hidden="true"></span><span class="when">Shipped · v0.9</span><strong>See it and use more models</strong><span>OpenTelemetry tracing, and Gemini, Bedrock and Azure OpenAI in the gateway.</span></li>
+            <li class="now"><span class="dot" aria-hidden="true"></span><span class="when">Next · v1.0</span><strong>Stable and fleet-wide</strong><span>A v1 API, cluster-wide policies and kill switch, a web UI, a multi-cluster fleet view.</span></li>
           </ol>
         </div>
       </section>

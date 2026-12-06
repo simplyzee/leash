@@ -18,13 +18,15 @@ kill switch all still work.
 
 Only their base URL. Point the provider SDK at
 `http://leash-gateway.leash-system.svc:8080/<provider>` and drop the API key:
-the gateway adds it. See [Your first agent](first-agent.md).
+the gateway adds it, or for Bedrock signs the request with its own AWS role.
+See [Your first agent](first-agent.md).
 
 ### Which providers work?
 
-Any HTTP API that names the model in a JSON `model` field, which covers
-Anthropic, OpenAI and OpenAI-compatible APIs. Add them to the gateway's
-`providers`.
+Anthropic, OpenAI and any API compatible with either (the model is named in
+the request's `model` field), plus Google Gemini, Amazon Bedrock and Azure
+OpenAI, which the gateway handles with a provider
+[`kind`](gateway.md#provider-kinds). Add them to the gateway's `providers`.
 
 ### Does the gateway see my prompts?
 

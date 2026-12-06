@@ -223,7 +223,7 @@ func TestToolApprovalDecisionIsFinal(t *testing.T) {
 	} {
 		get()
 		change()
-		if err := k8s.Update(ctx, cur); err == nil || !strings.Contains(err.Error(), "only decision and reason can be changed") {
+		if err := k8s.Update(ctx, cur); err == nil || !strings.Contains(err.Error(), "only decision, reason, decidedBy and decidedAt can be changed") {
 			t.Fatalf("changing %s must be refused, got %v", field, err)
 		}
 	}

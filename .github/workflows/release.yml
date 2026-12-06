@@ -183,7 +183,10 @@ jobs:
           make kustomize
           (cd config/default && ../../bin/kustomize edit set image "controller=ghcr.io/${GITHUB_REPOSITORY}:${VERSION}")
           bin/kustomize build config/default > install.yaml
+          # The ToolApproval decisions policy, on by default from v1.0 (design 0001).
+          { echo "---"; cat config/admission/toolapproval-decisions.yaml; } >> install.yaml
           grep -q "ghcr.io/${GITHUB_REPOSITORY}:${VERSION}" install.yaml
+          grep -q "kind: ValidatingAdmissionPolicyBinding" install.yaml
 
       - name: Build kubectl-leash
         run: |

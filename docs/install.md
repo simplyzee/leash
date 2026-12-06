@@ -8,7 +8,7 @@ replicas that agents send their model and MCP calls through.
 
 ## Before you start
 
-- A Kubernetes cluster whose network plugin enforces NetworkPolicy.
+- Kubernetes 1.30 or later, with a network plugin that enforces NetworkPolicy.
 - [Cilium](https://cilium.io), if you want egress rules by domain name. Without
   it Leash uses standard NetworkPolicy, which can't match domain names, and the
   policy's `Degraded` condition says which rules it couldn't enforce.
@@ -34,6 +34,7 @@ helm install leash oci://ghcr.io/simplyzee/charts/leash \
 ```
 
 See [Helm values](helm-values.md) for the settings you're most likely to change.
+Upgrading from v0.x? See [Versions and upgrades](upgrading.md).
 
 ## Plain manifests
 

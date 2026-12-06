@@ -82,6 +82,7 @@ if [[ $INSTALL == helm ]]; then
 else
   [[ -x "$KUSTOMIZE" ]] || make kustomize >/dev/null
   "$KUSTOMIZE" build hack/demo/overlay | kubectl apply --server-side -f -
+  kubectl apply -f config/admission/toolapproval-decisions.yaml
 fi
 kubectl -n leash-system rollout status deploy/leash-controller-manager --timeout=3m
 kubectl -n leash-system rollout status deploy/leash-gateway --timeout=3m

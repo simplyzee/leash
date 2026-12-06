@@ -96,7 +96,7 @@ environment variables. For local development, `VAULT_TOKEN` skips the login.
 ## 4. Create an identity
 
 ```yaml
-apiVersion: leash.simplyzee.dev/v1alpha1
+apiVersion: leash.simplyzee.dev/v1
 kind: AgentIdentity
 metadata:
   name: claude-agent

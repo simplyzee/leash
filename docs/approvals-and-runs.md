@@ -33,16 +33,19 @@ A decision records who made it, in `spec.decidedBy` and `spec.decidedAt`:
 you), and a decision in Slack is recorded as `slack:<user ID>`. If you set
 `spec.decision` yourself, set those two as well.
 
-Leash's admission policy makes that record trustworthy. Turn it on with the
-chart's `admissionPolicy.enabled` (Kubernetes 1.30+), or
-`kubectl apply -k config/admission`. It refuses a decision when:
+Leash's admission policy makes that record trustworthy. It's on by default:
+the chart's `admissionPolicy.enabled`, and part of the release's
+`install.yaml`. It refuses a decision when:
 
 - `decidedBy` isn't the user making the request,
 - `decidedBy` is a Slack user and the request isn't from the Leash gateway, or
 - the request comes from the agent's own ServiceAccount (`spec.serviceAccount`),
-  so an agent can't approve its own tool call, whatever its RBAC allows.
+  so an agent can't approve its own tool call, whatever its RBAC allows, or
+- the request comes from the Leash operator, which may update ToolApprovals to
+  migrate their storage.
 
-The policy is off by default until v1.0, when it becomes the default.
+Tooling of your own that sets `spec.decision` must also set `spec.decidedBy` to
+the user it runs as (`kubectl auth whoami`).
 
 ## AgentRun
 

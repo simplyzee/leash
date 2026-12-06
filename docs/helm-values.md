@@ -39,7 +39,7 @@ helm install leash leash/leash -n leash-system --create-namespace \
 
 | Value | Default | |
 |---|---|---|
-| `admissionPolicy.enabled` | `false` | A ValidatingAdmissionPolicy that checks who decides a ToolApproval (Kubernetes 1.30+). See [Who decided](approvals-and-runs.md#who-decided) |
+| `admissionPolicy.enabled` | `true` | A ValidatingAdmissionPolicy that checks who decides a ToolApproval (Kubernetes 1.30+). See [Who decided](approvals-and-runs.md#who-decided) |
 | `vault.enabled` | `false` | Turns on AgentIdentity |
 | `vault.address` | `""` | For example `https://vault.vault.svc:8200` |
 | `vault.authMount` | `kubernetes` | The mount the operator logs in with |

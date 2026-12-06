@@ -397,7 +397,7 @@ const audit = [
                 <button type="button" role="tab" id="tab-policy" aria-controls="pane-policy" aria-selected="true">agentpolicy.yaml</button>
                 <button type="button" role="tab" id="tab-identity" aria-controls="pane-identity" aria-selected="false" tabindex="-1">agentidentity.yaml</button>
               </div>
-              <pre role="tabpanel" id="pane-policy" aria-labelledby="tab-policy" tabindex="0"><span class="k">apiVersion</span>: leash.simplyzee.dev/v1alpha1
+              <pre role="tabpanel" id="pane-policy" aria-labelledby="tab-policy" tabindex="0"><span class="k">apiVersion</span>: leash.simplyzee.dev/v1
 <span class="k">kind</span>: AgentPolicy
 <span class="k">metadata</span>: {'{'} name: claude-agent, namespace: agents {'}'}
 <span class="k">spec</span>:
@@ -416,7 +416,7 @@ const audit = [
       <span class="k">requireApproval</span>: [merge_pull_request]
   <span class="k">frozen</span>: <span class="v">false</span>
   <span class="k">onFreeze</span>: {'{'} scaleToZero: <span class="v">true</span> {'}'}</pre>
-              <pre role="tabpanel" id="pane-identity" aria-labelledby="tab-identity" tabindex="0" hidden><span class="k">apiVersion</span>: leash.simplyzee.dev/v1alpha1
+              <pre role="tabpanel" id="pane-identity" aria-labelledby="tab-identity" tabindex="0" hidden><span class="k">apiVersion</span>: leash.simplyzee.dev/v1
 <span class="k">kind</span>: AgentIdentity
 <span class="k">metadata</span>: {'{'} name: claude-agent, namespace: agents {'}'}
 <span class="k">spec</span>:

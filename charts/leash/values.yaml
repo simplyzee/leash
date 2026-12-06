@@ -37,9 +37,9 @@ controller:
 # -- A ValidatingAdmissionPolicy (Kubernetes 1.30+) that checks who decides a
 # ToolApproval: spec.decidedBy must be the user making the decision, only the
 # gateway may record a Slack decision, and an agent's ServiceAccount can't
-# decide its own tool call. Off until v1.0, when it becomes the default.
+# decide its own tool call; nor can the Leash operator.
 admissionPolicy:
-  enabled: false
+  enabled: true
 
 # -- AgentIdentity Vault integration. See docs/vault.md for the Vault side.
 vault:

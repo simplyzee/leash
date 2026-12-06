@@ -8,7 +8,7 @@
 <p align="center">
   <a href="https://github.com/simplyzee/leash/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/simplyzee/leash/actions/workflows/ci.yml/badge.svg"></a>
   <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue.svg"></a>
-  <img alt="API: v1alpha1" src="https://img.shields.io/badge/API-v1alpha1-orange.svg">
+  <img alt="API: v1" src="https://img.shields.io/badge/API-v1-green.svg">
 </p>
 
 <p align="center"><b>kagent and agent-sandbox run your agents. Leash keeps them on a leash.</b></p>
@@ -30,7 +30,7 @@ Leash is a Kubernetes operator that puts guardrails around AI agent workloads:
   and Azure OpenAI. Agents never need to hold provider keys.
 
 ```yaml
-apiVersion: leash.simplyzee.dev/v1alpha1
+apiVersion: leash.simplyzee.dev/v1
 kind: AgentPolicy
 metadata:
   name: claude-agent
@@ -157,7 +157,7 @@ Binaries for Linux, macOS and Windows are on each release; see
 ## Vault credentials
 
 ```yaml
-apiVersion: leash.simplyzee.dev/v1alpha1
+apiVersion: leash.simplyzee.dev/v1
 kind: AgentIdentity
 metadata:
   name: claude-agent
@@ -282,10 +282,10 @@ replacing `plugins/leash.yaml` with the release's `kubectl-leash_<version>_krew.
 
 | Kind            | Status    | What it does |
 |-----------------|-----------|--------------|
-| `AgentPolicy`   | v1alpha1  | Egress allowlist and kill switch |
-| `AgentIdentity` | v1alpha1  | ServiceAccount, scoped short-lived Vault tokens, and Vault kill switch |
-| `ToolApproval`  | v1alpha1  | A held MCP tool call waiting for a human decision (created by the gateway) |
-| `AgentRun`      | v1alpha1  | What one agent pod did: tokens, models, tool calls, refusals, approvals (written by the gateway) |
+| `AgentPolicy`   | v1        | Egress allowlist and kill switch |
+| `AgentIdentity` | v1        | ServiceAccount, scoped short-lived Vault tokens, and Vault kill switch |
+| `ToolApproval`  | v1        | A held MCP tool call waiting for a human decision (created by the gateway) |
+| `AgentRun`      | v1        | What one agent pod did: tokens, models, tool calls, refusals, approvals (written by the gateway) |
 
 ## Roadmap
 
@@ -313,7 +313,7 @@ replacing `plugins/leash.yaml` with the release's `kubectl-leash_<version>_krew.
 
 **Later, v1.0: stable and fleet-wide**
 
-- [ ] Promote the CRDs to `v1` with a conversion webhook ([#62](https://github.com/simplyzee/leash/issues/62))
+- [x] Promote the CRDs to `v1` ([design](design/0001-v1-api.md)) ([#62](https://github.com/simplyzee/leash/issues/62))
 - [ ] `ClusterAgentPolicy`: cluster-wide floors, defaults and kill switch ([#63](https://github.com/simplyzee/leash/issues/63))
 - [ ] A web UI for agents, runs and approvals ([#64](https://github.com/simplyzee/leash/issues/64))
 - [ ] Multi-cluster fleet view and kill switch ([#65](https://github.com/simplyzee/leash/issues/65))

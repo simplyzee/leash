@@ -48,6 +48,7 @@ export default defineConfig({
           { slug: 'docs/install' },
           { slug: 'docs/managed-kubernetes' },
           { slug: 'docs/verify' },
+          { slug: 'docs/upgrading' },
           { slug: 'docs/first-agent' },
         ] },
         { label: 'Concepts', items: [

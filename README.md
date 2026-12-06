@@ -16,7 +16,7 @@
 <p align="center"><a href="https://leash.simplyzee.dev">Website</a> · <a href="https://leash.simplyzee.dev/docs/">Docs</a> · <a href="https://leash.simplyzee.dev/docs/quick-start/">Quick start</a></p>
 
 <p align="center">
-  <a href="docs/assets/leash-launch-film.mp4"><img alt="Watch the 60-second Leash launch film" src="docs/assets/launch-film-poster.jpg" width="720"></a>
+  <a href="https://leash.simplyzee.dev/film/leash-1.0.mp4"><img alt="Watch the Leash 1.0 film (1:45)" src="docs/assets/leash-1.0-film-poster.jpg" width="720"></a>
 </p>
 
 Leash is a Kubernetes operator that puts guardrails around AI agent workloads:

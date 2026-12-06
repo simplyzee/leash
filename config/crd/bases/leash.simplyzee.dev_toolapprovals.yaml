@@ -64,10 +64,13 @@ spec:
             description: |-
               ToolApprovalSpec describes one MCP tool call waiting for a human decision.
               The Leash gateway fills in everything except decision.
+              Every field but decision and reason is fixed once created. The rule lists them
+              all; a test checks that each field of this struct is in it.
             properties:
               arguments:
                 description: Arguments are the call's JSON arguments, truncated to
                   4 KiB.
+                maxLength: 8192
                 type: string
               decision:
                 description: 'Decision is set by a human: Approved or Denied. It cannot
@@ -83,9 +86,11 @@ spec:
                 type: string
               pod:
                 description: Pod is the agent pod that made the call.
+                maxLength: 253
                 type: string
               policy:
                 description: Policy is the AgentPolicy that requires the approval.
+                maxLength: 253
                 type: string
               reason:
                 description: Reason is an optional note from the person deciding.
@@ -94,12 +99,15 @@ spec:
               rule:
                 description: Rule is the AgentPolicy tool rule that held the call,
                   if one did.
+                maxLength: 63
                 type: string
               server:
                 description: Server is the MCP server, from the gateway registry.
+                maxLength: 63
                 type: string
               tool:
                 description: Tool is the tool being called.
+                maxLength: 256
                 type: string
             required:
             - pod
@@ -108,10 +116,13 @@ spec:
             - tool
             type: object
             x-kubernetes-validations:
-            - message: only decision can be changed
+            - message: only decision and reason can be changed
               rule: self.policy == oldSelf.policy && self.pod == oldSelf.pod && self.server
-                == oldSelf.server && self.tool == oldSelf.tool && has(self.rule) ==
-                has(oldSelf.rule) && (!has(self.rule) || self.rule == oldSelf.rule)
+                == oldSelf.server && self.tool == oldSelf.tool && has(self.arguments)
+                == has(oldSelf.arguments) && (!has(self.arguments) || self.arguments
+                == oldSelf.arguments) && has(self.rule) == has(oldSelf.rule) && (!has(self.rule)
+                || self.rule == oldSelf.rule) && has(self.expiresAt) == has(oldSelf.expiresAt)
+                && (!has(self.expiresAt) || self.expiresAt == oldSelf.expiresAt)
             - message: decision is final once made
               rule: '!has(oldSelf.decision) || (has(self.decision) && self.decision
                 == oldSelf.decision)'

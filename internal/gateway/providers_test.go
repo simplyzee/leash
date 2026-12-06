@@ -158,6 +158,7 @@ func TestProviderConfigErrors(t *testing.T) {
 		"azure no auth":          "providers:\n  a:\n    kind: azure-openai\n    url: https://a.example\n    deployments: {d: m}\n",
 		"deployments elsewhere":  "providers:\n  a:\n    url: https://a.example\n    deployments: {d: m}\n",
 		"kind on mcp server":     "mcpServers:\n  m:\n    kind: gemini\n    url: https://m.example\n",
+		"long mcp server name":   "mcpServers:\n  " + strings.Repeat("m", 64) + ":\n    url: https://m.example\n",
 	} {
 		if _, err := ParseConfig([]byte(yaml), func(string) string { return "v" }); err == nil {
 			t.Errorf("%s: no error", name)

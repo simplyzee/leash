@@ -181,6 +181,10 @@ func ParseConfig(data []byte, getenv func(string) string) (*Config, error) {
 		}
 		sort.Strings(names)
 		for _, name := range names {
+			if kind.name == "mcpServers" && len(name) > 63 {
+				errs = append(errs, fmt.Errorf("%s.%s: names are at most 63 characters, as in AgentPolicy", kind.name, name))
+				continue
+			}
 			if u := kind.m[name]; kind.name == "mcpServers" && u != nil &&
 				(u.Kind != "" || u.Deployments != nil || u.AWS != nil || u.Azure != nil) {
 				errs = append(errs, fmt.Errorf("%s.%s: kind, deployments, aws and azure are for model providers", kind.name, name))

@@ -9,6 +9,9 @@
   <a href="https://github.com/simplyzee/leash/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/simplyzee/leash/actions/workflows/ci.yml/badge.svg"></a>
   <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue.svg"></a>
   <img alt="API: v1" src="https://img.shields.io/badge/API-v1-green.svg">
+  <a href="https://m8ven.ai/mcp/simplyzee-leash-vjyy2s?s=readme">
+  <img src="https://m8ven.ai/badge/mcp/simplyzee-leash-vjyy2s" alt="M8ven Score" />
+  </a>
 </p>
 
 <p align="center"><b>kagent and agent-sandbox run your agents. Leash keeps them on a leash.</b></p>

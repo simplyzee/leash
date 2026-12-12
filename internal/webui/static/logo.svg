@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="Leash logo">
+  <title>Leash</title>
+  <defs>
+    <linearGradient id="cord" gradientUnits="userSpaceOnUse" x1="52" y1="20" x2="200" y2="225">
+      <stop offset="0" stop-color="#22D3EE"/>
+      <stop offset="1" stop-color="#6366F1"/>
+    </linearGradient>
+    <linearGradient id="spark" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FBBF24"/>
+      <stop offset="1" stop-color="#F97316"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(-10 14)">
+    <path d="M118 74 L62 106 L62 174 L120 207 L178 174 L178 106" fill="none" stroke="url(#cord)" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M178 106 C 178 84, 186 70, 196 60" fill="none" stroke="url(#cord)" stroke-width="16" stroke-linecap="round"/>
+    <ellipse cx="212" cy="38" rx="19" ry="27" transform="rotate(36 212 38)" fill="none" stroke="url(#cord)" stroke-width="13"/>
+    <circle cx="130" cy="67" r="12" fill="none" stroke="url(#cord)" stroke-width="7"/>
+    <path d="M120 108 C 124 134, 128 138, 154 142 C 128 146, 124 150, 120 176 C 116 150, 112 146, 86 142 C 112 138, 116 134, 120 108 Z" fill="url(#spark)"/>
+  </g>
+</svg>

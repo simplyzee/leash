@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Leash</title>
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="app.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap bar">
+    <div class="bar-left">
+      <a class="brand" href="#/"><img src="logo.svg" alt="" width="34" height="34"><span>Leash</span><span class="console-tag">Console</span></a>
+      <nav class="nav" aria-label="Main">
+        <a href="#/" data-route="overview">Overview</a>
+        <a href="#/approvals" data-route="approvals">Approvals<span class="badge" id="pending-badge" hidden></span></a>
+        <a href="#/runs" data-route="runs">Runs</a>
+        <a href="#/policies" data-route="policies">Policies</a>
+      </nav>
+    </div>
+    <div class="bar-right">
+      <label class="pill-field" id="ns-field">
+        <span class="sr-only">Namespace</span>
+        <select id="ns-select"></select>
+        <input id="ns-input" placeholder="namespace" hidden>
+      </label>
+      <span class="who" id="who" title="Signed in as"></span>
+    </div>
+  </div>
+</header>
+<main id="main" tabindex="-1"></main>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+<dialog id="freeze-dialog" aria-labelledby="fz-title"></dialog>
+<noscript><p class="wrap">The Leash console needs JavaScript.</p></noscript>
+</body>
+</html>

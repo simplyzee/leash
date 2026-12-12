@@ -8,10 +8,15 @@ package main
 
 import (
 	"context"
+	"errors"
+	"flag"
 	"fmt"
+	"net"
+	"net/http"
 	"os"
 	"os/signal"
 	"strings"
+	"time"
 
 	"k8s.io/apimachinery/pkg/runtime"
 	utilruntime "k8s.io/apimachinery/pkg/util/runtime"
@@ -20,7 +25,9 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	leashv1 "github.com/simplyzee/leash/api/v1"
+	"github.com/simplyzee/leash/internal/audit"
 	"github.com/simplyzee/leash/internal/cli"
+	"github.com/simplyzee/leash/internal/webui"
 )
 
 func main() {
@@ -124,6 +131,13 @@ func run(args []string) int {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
+	if command == "ui" {
+		if err := runUI(ctx, c, cmdArgs); err != nil {
+			fmt.Fprintln(os.Stderr, "error:", err)
+			return 1
+		}
+		return 0
+	}
 	env := &cli.Env{Client: c, Namespace: ns, All: g.all, Out: os.Stdout}
 	if err := cli.Run(ctx, env, command, cmdArgs); err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
@@ -134,4 +148,40 @@ func run(args []string) int {
 		return 1
 	}
 	return 0
+}
+
+// runUI serves the web UI on localhost as the kubeconfig's user, like
+// kubectl proxy: everything it does, you could do with kubectl.
+func runUI(ctx context.Context, c client.Client, args []string) error {
+	fs := flag.NewFlagSet("ui", flag.ContinueOnError)
+	port := fs.Int("port", 8090, "port to serve on, on 127.0.0.1 (0 picks a free one)")
+	readOnly := fs.Bool("read-only", false, "don't allow approving, denying, freezing or unfreezing")
+	traceURL := fs.String("trace-url", "", "link to a run's trace; {traceID} is replaced")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if fs.NArg() > 0 {
+		return fmt.Errorf("ui takes no arguments")
+	}
+	ln, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", *port))
+	if err != nil {
+		return err
+	}
+	srv := &webui.Server{Clients: &webui.LocalClients{Client: c}, WriteActions: !*readOnly,
+		TraceURL: *traceURL, Version: cli.Version, Audit: audit.Discard{}}
+	hs := &http.Server{Handler: srv.Handler(), ReadHeaderTimeout: 10 * time.Second}
+	go func() {
+		<-ctx.Done()
+		shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = hs.Shutdown(shutdown)
+	}()
+	fmt.Printf("The Leash console is at http://%s/ (Ctrl-C to stop)\n", ln.Addr())
+	if *readOnly {
+		fmt.Println("Read-only: approve, deny and freeze are off.")
+	}
+	if err := hs.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+	return nil
 }

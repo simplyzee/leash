@@ -34,6 +34,9 @@ const (
 	ActionRevokeLeases = "identity.revoke_leases"
 	// ActionRevokeTokens: Leash revoked the Vault tokens of an exited pod.
 	ActionRevokeTokens = "identity.revoke_tokens"
+	// ActionApprovalDecide: a person approved or denied a held tool call in
+	// the web UI. Actor is who.
+	ActionApprovalDecide = "approval.decide"
 )
 
 // Decisions.
@@ -58,13 +61,16 @@ const (
 type Event struct {
 	Time      time.Time `json:"ts"`
 	Type      string    `json:"type"`
-	Source    string    `json:"source"` // gateway or operator
+	Source    string    `json:"source"` // gateway, operator or webui
 	Action    string    `json:"action"`
 	Decision  string    `json:"decision,omitempty"`
 	Namespace string    `json:"namespace"`
 	Policy    string    `json:"policy,omitempty"`
 	Pod       string    `json:"pod,omitempty"`
-	PodUID    string    `json:"pod_uid,omitempty"`
+	// Actor is the person who acted, for actions taken in the web UI: their
+	// Kubernetes user name.
+	Actor  string `json:"actor,omitempty"`
+	PodUID string `json:"pod_uid,omitempty"`
 	// ServiceAccount is the agent pod's ServiceAccount.
 	ServiceAccount string `json:"service_account,omitempty"`
 	Provider       string `json:"provider,omitempty"`

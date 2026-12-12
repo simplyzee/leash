@@ -28,6 +28,7 @@ export const sidebar = [
     { slug: 'docs/audit' },
     { slug: 'docs/tracing' },
     { slug: 'docs/kubectl-leash' },
+    { slug: 'docs/web-ui' },
   ] },
   { label: 'Reference', items: [
     { slug: 'docs/gateway' },

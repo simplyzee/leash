@@ -37,6 +37,13 @@ app.kubernetes.io/name: {{ include "leash.gateway.name" . }}
 app.kubernetes.io/instance: {{ .Release.Name }}
 app.kubernetes.io/component: gateway
 {{- end -}}
+{{/* Web UI */}}
+{{- define "leash.webui.name" -}}{{ include "leash.fullname" . }}-webui{{- end -}}
+{{- define "leash.webui.selectorLabels" -}}
+app.kubernetes.io/name: {{ include "leash.webui.name" . }}
+app.kubernetes.io/instance: {{ .Release.Name }}
+app.kubernetes.io/component: webui
+{{- end -}}
 {{- define "leash.gateway.secretName" -}}
 {{- if .Values.gateway.credentials.existingSecret -}}
 {{- .Values.gateway.credentials.existingSecret -}}

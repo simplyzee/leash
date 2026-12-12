@@ -1,0 +1,206 @@
+{{- if .Values.webUI.enabled }}
+{{- if and (not .Values.webUI.authProxy.enabled) (not .Values.webUI.extraContainers) }}
+{{- fail "webUI needs an auth proxy: keep webUI.authProxy.enabled, or add your own in webUI.extraContainers" }}
+{{- end }}
+{{- $name := include "leash.webui.name" . }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "leash.labels" . | nindent 4 }}
+  {{- with .Values.webUI.serviceAccount.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+---
+# The UI makes every API call as the signed-in person, so all it needs is to
+# impersonate users and groups. It refuses system: users and drops system:
+# groups, and the admission policy stops it deciding a ToolApproval as
+# itself. It can't impersonate ServiceAccounts: they're users named
+# system:serviceaccount:..., which it refuses.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "leash.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: ["users", "groups"]
+    verbs: ["impersonate"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "leash.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ $name }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ $name }}
+    namespace: {{ .Release.Namespace }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "leash.labels" . | nindent 4 }}
+    {{- include "leash.webui.selectorLabels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.webUI.replicas }}
+  selector:
+    matchLabels:
+      {{- include "leash.webui.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "leash.webui.selectorLabels" . | nindent 8 }}
+        {{- with .Values.webUI.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with .Values.webUI.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      serviceAccountName: {{ $name }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: webui
+          image: {{ include "leash.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["/webui"]
+          args:
+            # Localhost only: nothing but the auth proxy in this pod can reach
+            # the UI, so nobody can send it the user headers themselves.
+            - --listen=127.0.0.1:8081
+            - --auth=proxy
+            - --write-actions={{ .Values.webUI.writeActions }}
+            - --user-header={{ .Values.webUI.userHeader }}
+            - --groups-header={{ .Values.webUI.groupsHeader }}
+            {{- with .Values.webUI.userPrefix }}
+            - --user-prefix={{ . }}
+            {{- end }}
+            {{- with .Values.webUI.groupsPrefix }}
+            - --groups-prefix={{ . }}
+            {{- end }}
+            {{- with .Values.webUI.traceURL }}
+            - --trace-url={{ . }}
+            {{- end }}
+          resources:
+            {{- toYaml .Values.webUI.resources | nindent 12 }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+        {{- if .Values.webUI.authProxy.enabled }}
+        - name: auth-proxy
+          image: {{ .Values.webUI.authProxy.image }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args:
+            - --http-address=0.0.0.0:{{ .Values.webUI.proxyPort }}
+            - --upstream=http://127.0.0.1:8081/
+            - --pass-user-headers=true
+            {{- with .Values.webUI.authProxy.args }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          {{- with .Values.webUI.authProxy.env }}
+          env:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.webUI.authProxy.envFrom }}
+          envFrom:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.webUI.proxyPort }}
+          readinessProbe:
+            httpGet:
+              path: /ping
+              port: http
+          livenessProbe:
+            httpGet:
+              path: /ping
+              port: http
+          resources:
+            {{- toYaml .Values.webUI.authProxy.resources | nindent 12 }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+        {{- end }}
+        {{- with .Values.webUI.extraContainers }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with .Values.webUI.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.webUI.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.webUI.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "leash.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.webUI.service.type }}
+  selector:
+    {{- include "leash.webui.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ .Values.webUI.service.port }}
+      targetPort: {{ .Values.webUI.proxyPort }}
+{{- if .Values.webUI.ingress.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "leash.labels" . | nindent 4 }}
+  {{- with .Values.webUI.ingress.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- with .Values.webUI.ingress.className }}
+  ingressClassName: {{ . }}
+  {{- end }}
+  {{- with .Values.webUI.ingress.tls }}
+  tls:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  rules:
+    - host: {{ required "webUI.ingress.host is required with webUI.ingress.enabled" .Values.webUI.ingress.host | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ $name }}
+                port:
+                  name: http
+{{- end }}
+{{- end }}

@@ -68,6 +68,7 @@ $ kubectl leash unfreeze claude-agent -n agents
 | `runs [--policy P]` | AgentRuns, most recently active first. |
 | `approvals [--all]` | Tool calls waiting for a human. `--all` includes decided and expired ones. |
 | `approve NAME`, `deny NAME` | Decide a held call. `--reason` is recorded on the ToolApproval and, for a denial, returned to the agent. A decision is final. |
+| `ui [--port 8090] [--read-only]` | The [web UI](web-ui.md) on `127.0.0.1`, acting as you with your kubeconfig. |
 | `freeze POLICY`, `unfreeze POLICY` | Flip the kill switch and wait until the operator reports `Frozen` or `Enforced` (`--wait=false` to return at once, `--timeout 60s`). |
 
 Every command takes the usual `-n/--namespace`, `--context` and `--kubeconfig`;

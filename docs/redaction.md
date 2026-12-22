@@ -46,6 +46,8 @@ spec:
 | `openai-key` | `sk-proj-` and `sk-svcacct-` keys | yes |
 | `stripe-key` | `sk_live_` and `rk_live_` keys | yes |
 | `google-api-key` | `AIza`, then 35 characters | yes |
+| `huggingface-token` | `hf_`, then at least 34 letters or digits | yes |
+| `npm-token` | `npm_`, then exactly 36 letters or digits | yes |
 | `private-key` | `-----BEGIN … PRIVATE KEY-----` blocks, including cut-off ones | yes |
 | `jwt` | three base64url parts starting `eyJ` | yes |
 | `password-assignment` | the value in `password=…`, `secret: …`, `api_key=…` and similar (6+ characters) | no |

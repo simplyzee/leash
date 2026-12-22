@@ -14,6 +14,8 @@ import (
 
 // Fake secrets, built at run time so scanners don't flag this file.
 var (
+	hfToken   = "hf_" + strings.Repeat("Te5t", 8) + "AA"
+	npmToken  = "npm_" + strings.Repeat("Te5t", 9)
 	ghToken   = "ghp_" + strings.Repeat("a1B2", 9)
 	awsKey    = "AKIA" + "IOSFODNN7EXAMPLE"
 	jwtToken  = "eyJhbGciOiJIUzI1NiJ9" + ".eyJzdWIiOiIxMjM0NTY3ODkwIn0" + ".dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U"
@@ -42,16 +44,18 @@ func toolResult(text string) []byte {
 func TestDefaultDetectors(t *testing.T) {
 	r := mustNew(t, nil)
 	for name, secret := range map[string]string{
-		"github-token":   ghToken,
-		"aws-access-key": awsKey,
-		"jwt":            jwtToken,
-		"private-key":    pem,
-		"gitlab-token":   "glpat-" + strings.Repeat("x", 20),
-		"slack-token":    "xoxb-" + "1234567890-abcdef",
-		"anthropic-key":  "sk-ant-" + "api03-" + strings.Repeat("k", 24),
-		"openai-key":     "sk-proj-" + strings.Repeat("o", 24),
-		"stripe-key":     "sk_live_" + strings.Repeat("s", 24),
-		"google-api-key": "AIza" + strings.Repeat("g", 35),
+		"github-token":      ghToken,
+		"aws-access-key":    awsKey,
+		"jwt":               jwtToken,
+		"private-key":       pem,
+		"gitlab-token":      "glpat-" + strings.Repeat("x", 20),
+		"huggingface-token": hfToken,
+		"npm-token":         npmToken,
+		"slack-token":       "xoxb-" + "1234567890-abcdef",
+		"anthropic-key":     "sk-ant-" + "api03-" + strings.Repeat("k", 24),
+		"openai-key":        "sk-proj-" + strings.Repeat("o", 24),
+		"stripe-key":        "sk_live_" + strings.Repeat("s", 24),
+		"google-api-key":    "AIza" + strings.Repeat("g", 35),
 	} {
 		counts := map[string]int{}
 		got := r.String("value: "+secret+" end", counts)
@@ -75,6 +79,44 @@ func TestNoFalsePositives(t *testing.T) {
 		if got := r.String(s, counts); got != s {
 			t.Errorf("changed %q to %q", s, got)
 		}
+	}
+}
+
+// The lower bound differs from npm's exact length; the fake fixtures
+// exercise both rules without a live token or provider request.
+func TestPackageAndModelTokenBoundaries(t *testing.T) {
+	r := mustNew(t, nil)
+	for _, text := range []string{
+		"release tag hf_short",
+		"hf_" + strings.Repeat("a", 33),
+		"npm_" + strings.Repeat("a", 35),
+		"npm_" + strings.Repeat("a", 37),
+		"npm_" + strings.Repeat("a", 35) + "!",
+		"build_" + hfToken,
+		"build_" + npmToken,
+	} {
+		counts := map[string]int{}
+		if got := r.String(text, counts); got != text || len(counts) != 0 {
+			t.Errorf("lookalike %q changed to %q, counts %v", text, got, counts)
+		}
+	}
+
+	counts := map[string]int{}
+	if got := r.String(hfToken+"7", counts); got != "[REDACTED huggingface-token]" || counts["huggingface-token"] != 1 {
+		t.Fatalf("longer Hugging Face test value: got %q, counts %v", got, counts)
+	}
+}
+
+func TestPackageAndModelTokensInJSON(t *testing.T) {
+	r := mustNew(t, nil)
+	in := toolResult("download=" + hfToken + "; publish=" + npmToken + "; status=ready")
+	out, res := r.Message(in)
+	want := "download=[REDACTED huggingface-token]; publish=[REDACTED npm-token]; status=ready"
+	if !json.Valid(out) || string(out) != string(toolResult(want)) {
+		t.Fatalf("got %s, want %s", out, toolResult(want))
+	}
+	if res.Total() != 2 || res.Counts["huggingface-token"] != 1 || res.Counts["npm-token"] != 1 || res.Withheld != "" {
+		t.Fatalf("unexpected redaction result: %+v", res)
 	}
 }
 

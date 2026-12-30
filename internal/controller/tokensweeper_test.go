@@ -282,3 +282,65 @@ func TestTokenSweeperPodBetweenSweeps(t *testing.T) {
 		t.Fatal("a pod of another ServiceAccount was recorded")
 	}
 }
+
+// A pod can start, log in and be deleted before the first sweep that knows
+// its identity uses JWT auth. Its token is still revoked at that sweep, not
+// after the grace period.
+func TestTokenSweeperPodBeforeIdentityIsWatched(t *testing.T) {
+	ctx := context.Background()
+	scheme := runtime.NewScheme()
+	if err := clientgoscheme.AddToScheme(scheme); err != nil {
+		t.Fatal(err)
+	}
+	if err := leashv1.AddToScheme(scheme); err != nil {
+		t.Fatal(err)
+	}
+	c := fake.NewClientBuilder().WithScheme(scheme).Build()
+	now := time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC)
+	v := &fakeTokens{tokens: map[string]vault.TokenInfo{}}
+	inf := &fakeInformer{}
+	s := &TokenSweeper{Client: c, Vault: v, Log: logr.Discard(), Interval: 30 * time.Second,
+		Grace: DefaultTokenGrace, Pods: inf, Now: func() time.Time { return now }}
+	if err := s.watchPods(); err != nil {
+		t.Fatal(err)
+	}
+	// No JWT identities yet.
+	if err := s.Sweep(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := c.Create(ctx, sweeperIdentity("claude", AuthMethodJWT)); err != nil {
+		t.Fatal(err)
+	}
+	short := sweptPod("short", corev1.PodRunning)
+	short.Spec.ServiceAccountName = "claude"
+	other := sweptPod("other", corev1.PodRunning)
+	other.Spec.ServiceAccountName = "someone-else"
+	inf.h.OnAdd(short, false)
+	inf.h.OnAdd(other, false)
+	inf.h.OnDelete(short)
+	v.add("a-short", "leash.agents.claude", "short", now)
+
+	now = now.Add(s.Interval)
+	if err := s.Sweep(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := v.takeRevoked(); len(got) != 1 || got[0] != "a-short" {
+		t.Fatalf("revoked %v, want [a-short]", got)
+	}
+
+	// A login replayed later with the pod's JWT is revoked too.
+	now = now.Add(time.Hour)
+	v.add("a-replay", "leash.agents.claude", "short", now)
+	if err := s.Sweep(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := v.takeRevoked(); len(got) != 1 || got[0] != "a-replay" {
+		t.Fatalf("revoked %v, want [a-replay]", got)
+	}
+
+	// Pods of other ServiceAccounts are forgotten, not kept.
+	if s.wasSeen("other") || len(s.unwatched) != 0 {
+		t.Fatalf("kept a pod of another ServiceAccount: %v", s.unwatched)
+	}
+}

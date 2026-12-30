@@ -77,8 +77,17 @@ type TokenSweeper struct {
 	// replayed after it's gone is still recognised.
 	seen map[types.UID]time.Time
 	// watched holds the <namespace>/<serviceaccount> of JWT identities: only
-	// their pods can hold the roles' tokens, so only they are recorded.
+	// their pods can hold the roles' tokens, so only they are recorded in seen.
 	watched map[string]bool
+	// unwatched holds pods of other ServiceAccounts for a short while. Their
+	// identity may have become ready since the last sweep, in which case the
+	// next one moves them to seen.
+	unwatched map[types.UID]unwatchedPod
+}
+
+type unwatchedPod struct {
+	account string // <namespace>/<serviceaccount>
+	last    time.Time
 }
 
 // PodInformer is the part of the cache's pod informer the sweeper uses.
@@ -99,14 +108,16 @@ func (s *TokenSweeper) init() {
 	if s.seen == nil {
 		s.seen = map[types.UID]time.Time{}
 		s.watched = map[string]bool{}
+		s.unwatched = map[types.UID]unwatchedPod{}
 	}
 	if s.tokens == nil {
 		s.tokens = map[string]vault.TokenInfo{}
 	}
 }
 
-// notePod records a pod the informer reported, if it runs as a JWT
-// identity's ServiceAccount.
+// notePod records a pod the informer reported: in seen if it runs as a JWT
+// identity's ServiceAccount, otherwise in unwatched until a sweep has checked
+// the identities again.
 func (s *TokenSweeper) notePod(obj interface{}) {
 	if t, ok := obj.(toolscache.DeletedFinalStateUnknown); ok {
 		obj = t.Obj
@@ -117,8 +128,29 @@ func (s *TokenSweeper) notePod(obj interface{}) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.watched[p.Namespace+"/"+p.Spec.ServiceAccountName] {
+	account := p.Namespace + "/" + p.Spec.ServiceAccountName
+	if s.watched[account] {
 		s.seen[p.UID] = s.now()
+		return
+	}
+	s.unwatched[p.UID] = unwatchedPod{account: account, last: s.now()}
+}
+
+// setWatched replaces the watched ServiceAccounts, moves their pods from
+// unwatched to seen, and forgets the other unwatched pods once they are older
+// than a sweep and the grace period.
+func (s *TokenSweeper) setWatched(watched map[string]bool, now time.Time) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.watched = watched
+	for uid, p := range s.unwatched {
+		switch {
+		case watched[p.account]:
+			s.seen[uid] = p.last
+			delete(s.unwatched, uid)
+		case now.Sub(p.last) > s.Interval+s.Grace:
+			delete(s.unwatched, uid)
+		}
 	}
 }
 
@@ -170,9 +202,7 @@ func (s *TokenSweeper) Sweep(ctx context.Context) error {
 	for _, j := range roles {
 		watched[j.id.Namespace+"/"+j.id.Spec.ServiceAccountName] = true
 	}
-	s.mu.Lock()
-	s.watched = watched
-	s.mu.Unlock()
+	s.setWatched(watched, now)
 	if len(roles) == 0 {
 		return nil
 	}

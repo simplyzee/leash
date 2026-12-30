@@ -98,6 +98,21 @@ jobs:
           if helm template leash charts/leash --set vault.enabled=true 2>/dev/null; then
             echo "::error::vault.enabled without vault.address should fail"; exit 1
           fi
+          # The web UI: off by default, read-only by default, localhost behind the proxy.
+          if grep -q '"/webui"' /tmp/default.yaml; then echo "::error::web UI rendered while disabled"; exit 1; fi
+          helm lint charts/leash --set webUI.enabled=true
+          helm template leash charts/leash -n leash-system --set webUI.enabled=true \
+            --set webUI.ingress.enabled=true --set webUI.ingress.host=console.example.com > /tmp/webui.yaml
+          grep -q -- '--listen=127.0.0.1:8081' /tmp/webui.yaml
+          grep -q -- '--write-actions=false' /tmp/webui.yaml
+          grep -q -- '--upstream=http://127.0.0.1:8081/' /tmp/webui.yaml
+          grep -q 'host: "console.example.com"' /tmp/webui.yaml
+          grep -q "the Leash web UI can't decide tool calls as itself" /tmp/webui.yaml
+          helm template leash charts/leash -n leash-system --set webUI.enabled=true --set webUI.writeActions=true \
+            | grep -q -- '--write-actions=true'
+          if helm template leash charts/leash --set webUI.enabled=true --set webUI.authProxy.enabled=false 2>/dev/null; then
+            echo "::error::the web UI without an auth proxy should fail"; exit 1
+          fi
 
   vault-integration:
     runs-on: ubuntu-latest

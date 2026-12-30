@@ -68,6 +68,7 @@ Usage:
   kubectl leash freeze POLICY              Kill switch: cut all egress for the policy's agents
                                            (--scale-to-zero also stops their Deployments/StatefulSets)
   kubectl leash unfreeze POLICY            Release the kill switch
+  kubectl leash ui [--port 8090]           The web console on localhost, as you (--read-only to look only)
   kubectl leash version
 
 Flags (any command):

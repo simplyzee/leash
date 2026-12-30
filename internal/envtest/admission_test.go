@@ -114,6 +114,7 @@ func TestToolApprovalDecisionsPolicy(t *testing.T) {
 		{"the gateway, for Slack", as(t, "system:serviceaccount:leash-system:leash-gateway"), gateway.SlackDecider("U123"), ""},
 		{"the gateway, as itself", as(t, "system:serviceaccount:leash-system:leash-gateway"), "system:serviceaccount:leash-system:leash-gateway", "must be your user name"},
 		{"the operator", as(t, "system:serviceaccount:leash-system:leash-controller-manager"), "system:serviceaccount:leash-system:leash-controller-manager", "the Leash operator can't decide"},
+		{"the web UI, as itself", as(t, "system:serviceaccount:leash-system:leash-webui"), "system:serviceaccount:leash-system:leash-webui", "the Leash web UI can't decide"},
 	}
 	for i, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

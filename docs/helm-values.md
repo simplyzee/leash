@@ -3,7 +3,7 @@ title: Helm values
 description: Every value in the Leash chart, with its default.
 ---
 
-The chart installs the CRDs, the operator and the gateway. Every value has a
+The chart installs the CRDs, the operator and the gateway, and optionally the web UI. Every value has a
 default; most installs only set the credentials and maybe `vault`.
 
 ```sh
@@ -82,6 +82,31 @@ helm install leash leash/leash -n leash-system --create-namespace \
 | `gateway.slack.ingress.enabled` | `false` | Routes only `/slack/interactions` |
 | `gateway.slack.ingress.className`, `host`, `annotations`, `tls` | empty | |
 
+## Web UI
+
+See [Web UI](web-ui.md).
+
+| Value | Default | |
+|---|---|---|
+| `webUI.enabled` | `false` | The web UI, behind an auth proxy in the same pod |
+| `webUI.writeActions` | `false` | Allow approve, deny, freeze and unfreeze. Off: read-only, whatever people's RBAC allows |
+| `webUI.replicas` | `1` | |
+| `webUI.traceURL` | `""` | Link runs to their traces; `{traceID}` is replaced |
+| `webUI.userHeader`, `groupsHeader` | `X-Forwarded-User`, `X-Forwarded-Groups` | Where the auth proxy puts who signed in |
+| `webUI.userPrefix`, `groupsPrefix` | `""` | To match the API server's `--oidc-username-prefix` and `--oidc-groups-prefix` |
+| `webUI.service.type`, `port` | `ClusterIP`, `80` | |
+| `webUI.authProxy.enabled` | `true` | Run oauth2-proxy beside the UI. Off: bring your own in `extraContainers` |
+| `webUI.authProxy.image` | `quay.io/oauth2-proxy/oauth2-proxy:v7.15.6` | |
+| `webUI.authProxy.args`, `env`, `envFrom` | empty | Provider, client and cookie secret for oauth2-proxy |
+| `webUI.authProxy.resources` | 10m CPU, 32Mi request, 128Mi limit | |
+| `webUI.proxyPort` | `4180` | The proxy's port, which the Service targets |
+| `webUI.extraContainers` | `[]` | |
+| `webUI.ingress.enabled` | `false` | |
+| `webUI.ingress.className`, `host`, `annotations`, `tls` | empty | |
+| `webUI.resources` | 10m CPU, 32Mi request, 128Mi limit | |
+| `webUI.podAnnotations`, `podLabels`, `nodeSelector`, `tolerations`, `affinity` | empty | |
+| `webUI.serviceAccount.annotations` | `{}` | |
+
 ## Audit
 
 | Value | Default | |
@@ -95,6 +120,6 @@ helm install leash leash/leash -n leash-system --create-namespace \
 
 ## Security
 
-Both components run as non-root with a read-only root filesystem, no privilege
+Every component runs as non-root with a read-only root filesystem, no privilege
 escalation, all capabilities dropped and the `RuntimeDefault` seccomp profile
 (`podSecurityContext` and `securityContext`).

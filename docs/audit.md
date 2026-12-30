@@ -77,6 +77,11 @@ from the components' ordinary logs:
 | `policy.scale_to_zero`, `policy.restore` | (none) | `reason` (the workloads scaled, for [`scaleToZero`](kill-switch.md#stop-the-agents-too)) |
 | `identity.revoke_leases` | (none) | `reason` (the lease prefixes revoked on freeze) |
 | `identity.revoke_tokens` | (none) | `pod`, `reason` (the Vault tokens of an exited pod, with [`authMethod: jwt`](vault.md#tokens-that-end-with-their-pod)) |
+| `approval.decide` | `approved`, `approval_denied` | `actor`, `server`, `tool`, `rule`, `reason`: a decision made in the [web UI](web-ui.md) |
+
+Lines from the [web UI](web-ui.md) have `"source":"webui"` and the person who
+acted in `actor`. Its `policy.freeze` and `policy.unfreeze` lines record who
+flipped the kill switch; the operator's record that it took effect.
 
 `rate_limited` lines are written at most once a minute per policy and limit;
 `suppressed` counts the refusals left out since the previous one. See

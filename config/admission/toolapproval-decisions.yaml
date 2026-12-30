@@ -3,7 +3,9 @@
 # - only the Leash gateway may record a Slack decision (decidedBy slack:<id>);
 # - an agent's own ServiceAccount can't decide its tool call;
 # - the Leash operator, which may rewrite ToolApprovals to migrate their
-#   storage, can't decide one.
+#   storage, can't decide one;
+# - the Leash web UI decides as the signed-in person (by impersonation), never
+#   as its own ServiceAccount.
 # Kubernetes 1.30+. On by default from v1.0: the release's install.yaml includes
 # it, and the Helm chart renders the same policy (admissionPolicy.enabled).
 apiVersion: admissionregistration.k8s.io/v1
@@ -29,6 +31,8 @@ spec:
     expression: "'system:serviceaccount:leash-system:leash-gateway'"
   - name: operator
     expression: "'system:serviceaccount:leash-system:leash-controller-manager'"
+  - name: webui
+    expression: "'system:serviceaccount:leash-system:leash-webui'"
   validations:
   - expression: >-
       !variables.newDecision || (has(object.spec.decidedBy) && object.spec.decidedBy != '')
@@ -48,6 +52,8 @@ spec:
     message: an agent can't decide its own tool call
   - expression: "!variables.newDecision || variables.user != variables.operator"
     message: the Leash operator can't decide tool calls
+  - expression: "!variables.newDecision || variables.user != variables.webui"
+    message: the Leash web UI can't decide tool calls as itself
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding

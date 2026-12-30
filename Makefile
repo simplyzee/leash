@@ -58,9 +58,10 @@ test-envtest: manifests setup-envtest ## Run CRD validation and controller tests
 ##@ Build
 
 .PHONY: build
-build: generate fmt vet ## Build the manager, gateway and kubectl-leash binaries.
+build: generate fmt vet ## Build the manager, gateway, web UI and kubectl-leash binaries.
 	go build -o bin/manager ./cmd
 	go build -o bin/gateway ./cmd/gateway
+	go build -o bin/webui ./cmd/webui
 	go build -o bin/kubectl-leash ./cmd/kubectl-leash
 
 .PHONY: run

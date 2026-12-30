@@ -154,6 +154,7 @@ kubectl leash status -n agents            # policies, today's tokens, running ag
 kubectl leash approvals -n agents         # held tool calls
 kubectl leash approve <name> -n agents    # or: deny <name> --reason "..."
 kubectl leash freeze claude-agent -n agents
+kubectl leash ui                          # the same, in a browser at http://127.0.0.1:8090
 ```
 
 Binaries for Linux, macOS and Windows are on each release; see
@@ -320,7 +321,7 @@ replacing `plugins/leash.yaml` with the release's `kubectl-leash_<version>_krew.
 
 - [x] Promote the CRDs to `v1` ([design](design/0001-v1-api.md)) ([#62](https://github.com/simplyzee/leash/issues/62))
 - [ ] `ClusterAgentPolicy`: cluster-wide floors, defaults and kill switch ([#63](https://github.com/simplyzee/leash/issues/63))
-- [ ] A web UI for agents, runs and approvals ([#64](https://github.com/simplyzee/leash/issues/64))
+- [x] A web UI for agents, runs and approvals: `kubectl leash ui`, or in the cluster behind your SSO ([#64](https://github.com/simplyzee/leash/issues/64))
 - [ ] Multi-cluster fleet view and kill switch ([#65](https://github.com/simplyzee/leash/issues/65))
 
 Issues marked [good first issue](https://github.com/simplyzee/leash/labels/good%20first%20issue) or [help wanted](https://github.com/simplyzee/leash/labels/help%20wanted) are open for anyone to pick up.

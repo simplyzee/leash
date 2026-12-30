@@ -20,5 +20,13 @@ Vault: {{ .Values.vault.address }} (role {{ .Values.vault.role }}). Set up the V
 
 Vault integration is off: AgentIdentities with spec.vault will report VaultNotConfigured.
 {{- end }}
+{{- if .Values.webUI.enabled }}
+
+Web UI: {{ if .Values.webUI.ingress.enabled }}https://{{ .Values.webUI.ingress.host }}{{ else }}kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "leash.webui.name" . }} 4180:{{ .Values.webUI.service.port }}{{ end }}
+  {{- if .Values.webUI.writeActions }} (approve and freeze on){{ else }} (read-only: set webUI.writeActions=true to approve and freeze){{ end }}
+{{- else }}
+
+Web UI: run `kubectl leash ui` for the console on your machine, or set webUI.enabled=true (docs/web-ui.md).
+{{- end }}
 
 Next: write an AgentPolicy for your agents. https://github.com/simplyzee/leash#readme

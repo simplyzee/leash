@@ -149,6 +149,75 @@ gateway:
   serviceAccount:
     annotations: {}
 
+# -- The web UI (docs/web-ui.md): overview, approvals, runs and the kill switch
+# in a browser. Off by default. It acts as each signed-in person, by
+# impersonation, so Kubernetes RBAC decides what they can see and do. An auth
+# proxy in the same pod signs people in; the UI only listens on localhost.
+webUI:
+  enabled: false
+  # -- Allow approving, denying, freezing and unfreezing in the UI. Off, the UI
+  # is read-only whatever the user's RBAC allows.
+  writeActions: false
+  replicas: 1
+  # -- Link a run to its trace: {traceID} is replaced, for example
+  # https://grafana.example.com/explore?left=%7B%22queries%22:%5B%7B%22query%22:%22{traceID}%22%7D%5D%7D
+  traceURL: ""
+  # -- Headers the auth proxy puts the user and their groups in, and prefixes
+  # to add so the names match your API server's OIDC settings
+  # (--oidc-username-prefix, --oidc-groups-prefix).
+  userHeader: X-Forwarded-User
+  groupsHeader: X-Forwarded-Groups
+  userPrefix: ""
+  groupsPrefix: ""
+  service:
+    type: ClusterIP
+    port: 80
+  # -- The auth proxy, run beside the UI in the same pod. The defaults run
+  # oauth2-proxy; set its provider, client and cookie secret in args and env
+  # (docs/web-ui.md has an example). Set enabled false to bring your own in
+  # extraContainers: it must listen on proxyPort and forward to
+  # http://127.0.0.1:8081 with the user headers set.
+  authProxy:
+    enabled: true
+    image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.6
+    # -- Extra oauth2-proxy arguments, for example --provider=oidc,
+    # --oidc-issuer-url, --email-domain. The chart sets --http-address,
+    # --upstream and --pass-user-headers.
+    args: []
+    # -- For example OAUTH2_PROXY_CLIENT_ID, OAUTH2_PROXY_CLIENT_SECRET and
+    # OAUTH2_PROXY_COOKIE_SECRET from a Secret.
+    env: []
+    envFrom: []
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
+      limits:
+        memory: 128Mi
+  # -- Port the auth proxy listens on, and the Service sends traffic to.
+  proxyPort: 4180
+  extraContainers: []
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 128Mi
+  podAnnotations: {}
+  podLabels: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  serviceAccount:
+    annotations: {}
+  ingress:
+    enabled: false
+    className: ""
+    annotations: {}
+    # -- For example console.leash.example.com
+    host: ""
+    tls: []
+
 # -- Audit trail: JSON audit lines, AgentRun records and a Grafana dashboard (docs/audit.md).
 audit:
   # -- Write every gateway decision and kill-switch change as a JSON line to stdout.

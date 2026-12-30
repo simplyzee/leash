@@ -40,6 +40,7 @@ func seedSecrets(f *testing.F) {
 	f.Add(`{"a":1}{"result":"x"}`)
 	f.Add(`[{"result":{"k":"v"}}, 1, "s"]`)
 	f.Add(`{"result":{"content":[{"type":"image","data":"QUJD"}]}}`)
+	f.Add(`1E700`)
 }
 
 // Redacting twice finds nothing the second time: no secret survives, and the
@@ -79,6 +80,7 @@ func FuzzMessage(f *testing.F) {
 		}
 		for _, v := range values {
 			dec := json.NewDecoder(bytes.NewReader(v))
+			dec.UseNumber() // as the redactor does: 1E700 is valid JSON, but overflows a float64
 			var x any
 			if err := dec.Decode(&x); err != nil && err != io.EOF {
 				t.Fatalf("decode %q: %v", v, err)

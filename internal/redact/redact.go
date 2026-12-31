@@ -45,6 +45,8 @@ var builtins = []detector{
 	{name: "openai-key", dflt: true, re: regexp.MustCompile(`\bsk-(?:proj|svcacct)-[A-Za-z0-9_-]{20,}`)},
 	{name: "stripe-key", dflt: true, re: regexp.MustCompile(`\b[rs]k_live_[A-Za-z0-9]{16,}`)},
 	{name: "google-api-key", dflt: true, re: regexp.MustCompile(`\bAIza[0-9A-Za-z_-]{35}`)},
+	{name: "huggingface-token", dflt: true, re: regexp.MustCompile(`\bhf_[A-Za-z0-9]{34,}\b`)},
+	{name: "npm-token", dflt: true, re: regexp.MustCompile(`\bnpm_[A-Za-z0-9]{36}\b`)},
 	// The whole block; or, if it's cut off, everything after the header.
 	{name: "private-key", dflt: true, re: regexp.MustCompile(`-----BEGIN[ A-Z0-9]*PRIVATE KEY-----(?:[\s\S]*?-----END[ A-Z0-9]*PRIVATE KEY-----|[\s\S]*)`)},
 	{name: "jwt", dflt: true, re: regexp.MustCompile(`\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}`)},
